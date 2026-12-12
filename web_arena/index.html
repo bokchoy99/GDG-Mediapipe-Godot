@@ -139,8 +139,8 @@
       </div>
 
       <div class="field">
-        <label>เซิร์ฟเวอร์ WebSocket</label>
-        <input id="homeWs" value="ws://localhost:8765" />
+        <label>เซิร์ฟเวอร์ WebSocket (ตั้งค่าอัตโนมัติตามเว็บที่เปิด)</label>
+        <input id="homeWs" value="" />
       </div>
 
       <button id="enterRoomBtn" class="btn primary big">เข้าห้อง &amp; เชื่อมต่อกล้องรอ</button>
@@ -258,7 +258,14 @@ const ctx = canvas.getContext("2d");
 
 const params = new URLSearchParams(location.search);
 if (params.get("room")) homeRoom.value = params.get("room").toUpperCase();
-if (params.get("ws")) homeWs.value = params.get("ws");
+if (params.get("ws")) {
+  homeWs.value = params.get("ws");
+} else if (location.host) {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  homeWs.value = `${proto}//${location.host}`;
+} else {
+  homeWs.value = "ws://localhost:8080";
+}
 
 randIdBtn.addEventListener("click", () => {
   const num = Math.floor(100 + Math.random() * 900);

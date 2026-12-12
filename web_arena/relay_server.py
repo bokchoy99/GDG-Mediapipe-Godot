@@ -1,31 +1,34 @@
 """
-relay_server.py - WebSocket Relay & Web Arena Server (Batch 3)
-==============================================================
-รันคำสั่งเดียวเพื่อเปิดทั้ง:
-  1. Web Arena (HTTP): http://localhost:8080
-  2. WebSocket Relay : ws://localhost:8765
+relay_server.py - Single-Port HTTP + WebSocket Relay Server (Local & Cloud Ready)
+================================================================================
+เสิร์ฟทั้งหน้าเว็บ (HTTP) และ WebSocket Relay บน Port เดียวกัน ($PORT หรือ 8080)
+เพื่อ Deploy ขึ้น Cloud (Render / Railway / Cloud Run) ได้ทันที
 
-วิธีใช้งาน:
+วิธีรันในเครื่อง:
   python web_arena/relay_server.py
+  -> เปิดเบราว์เซอร์ไปที่ http://localhost:8080
 """
 
 import argparse
 import asyncio
-import functools
-import http.server
+import http
 import json
-import threading
+import os
 from pathlib import Path
 from typing import Dict, Set, Any
 
 import websockets
 from websockets.asyncio.server import ServerConnection
+from websockets.datastructures import Headers
+from websockets.http11 import Response
+
+
+WEB_DIR = Path(__file__).resolve().parent
 
 
 class RoomState:
     def __init__(self) -> None:
         self.arenas: Set[ServerConnection] = set()
-        # slot (1 or 2) -> {"ws": ServerConnection, "player": str}
         self.slots: Dict[int, Dict[str, Any]] = {}
 
 
@@ -61,6 +64,38 @@ async def broadcast_room_state(room_id: str) -> None:
         room.arenas.discard(ws)
 
 
+def process_http_request(connection: ServerConnection, request) -> Response | None:
+    """เสิร์ฟหน้าเว็บ index.html และ /health บนพอร์ตเดียวกับ WebSocket"""
+    # ถ้าเป็น WebSocket Upgrade ให้ปล่อยผ่านไปที่ handle_ws
+    if request.headers.get("Upgrade", "").lower() == "websocket":
+        return None
+
+    path = request.path.split("?", 1)[0]
+    if path == "/health":
+        return Response(
+            http.HTTPStatus.OK,
+            "OK",
+            Headers([("Content-Type", "text/plain; charset=utf-8")]),
+            b"ok",
+        )
+
+    if path in ("/", "/index.html"):
+        html_bytes = (WEB_DIR / "index.html").read_bytes()
+        return Response(
+            http.HTTPStatus.OK,
+            "OK",
+            Headers([("Content-Type", "text/html; charset=utf-8")]),
+            html_bytes,
+        )
+
+    return Response(
+        http.HTTPStatus.NOT_FOUND,
+        "Not Found",
+        Headers([("Content-Type", "text/plain; charset=utf-8")]),
+        b"Not Found",
+    )
+
+
 async def handle_ws(ws: ServerConnection) -> None:
     joined_room: str = ""
     role: str = ""
@@ -87,7 +122,6 @@ async def handle_ws(ws: ServerConnection) -> None:
                     player_name = str(data.get("player", "ผู้เล่น")).strip() or "ผู้เล่น"
                     player_id = str(data.get("player_id", "")).strip().upper()
 
-                    # ถ้า PlayerID เดิม reconnect ให้ใช้ slot เดิม
                     if player_id and 1 in room.slots and room.slots[1].get("player_id") == player_id:
                         assigned_slot = 1
                     elif player_id and 2 in room.slots and room.slots[2].get("player_id") == player_id:
@@ -147,30 +181,25 @@ async def handle_ws(ws: ServerConnection) -> None:
             await broadcast_room_state(joined_room)
 
 
-def start_http_server(http_port: int, directory: str) -> None:
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
-    httpd = http.server.ThreadingHTTPServer(("0.0.0.0", http_port), handler)
-    print(f"[HTTP] Web Arena ready at: http://localhost:{http_port}")
-    httpd.serve_forever()
-
-
-async def main_async(ws_port: int, http_port: int) -> None:
-    web_dir = str(Path(__file__).resolve().parent)
-    http_thread = threading.Thread(target=start_http_server, args=(http_port, web_dir), daemon=True)
-    http_thread.start()
-
-    print(f"[WS]   WebSocket Relay listening on ws://0.0.0.0:{ws_port}")
-    async with websockets.serve(handle_ws, "0.0.0.0", ws_port):
+async def main_async(port: int) -> None:
+    print(f"[Server] Web Arena + WebSocket Relay running on http://0.0.0.0:{port}")
+    async with websockets.serve(
+        handle_ws,
+        "0.0.0.0",
+        port,
+        process_request=process_http_request,
+        max_size=2 * 1024 * 1024,
+    ):
         await asyncio.Future()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Spell Arena Duel - WebSocket Relay & Web Server")
-    parser.add_argument("--ws-port", type=int, default=8765, help="WebSocket port (default: 8765)")
-    parser.add_argument("--http-port", type=int, default=8080, help="HTTP Web Arena port (default: 8080)")
+    default_port = int(os.environ.get("PORT", "8080"))
+    parser = argparse.ArgumentParser(description="Spell Arena Duel - Single-Port Web + WebSocket Server")
+    parser.add_argument("--port", type=int, default=default_port, help="Server port (default: $PORT or 8080)")
     args = parser.parse_args()
     try:
-        asyncio.run(main_async(args.ws_port, args.http_port))
+        asyncio.run(main_async(args.port))
     except KeyboardInterrupt:
         print("\n[Server] Stopped.")
 
