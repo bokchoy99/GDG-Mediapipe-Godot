@@ -1,0 +1,223 @@
+[gd_scene load_steps=6 format=3 uid="uid://spell_arena_main"]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/udp_receiver.gd" id="2_udp"]
+[ext_resource type="Script" path="res://scripts/fighter.gd" id="3_fighter"]
+[ext_resource type="Script" path="res://scripts/bot_ai.gd" id="4_bot"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.08, 0.1, 0.16, 0.85)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.25, 0.65, 0.95, 0.65)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="UDPReceiver" type="Node" parent="."]
+script = ExtResource("2_udp")
+
+[node name="Player" type="Node2D" parent="."]
+position = Vector2(260, 532)
+script = ExtResource("3_fighter")
+fighter_id = 1
+fighter_name = "YOU (P1)"
+facing = 1.0
+base_color = Color(0.2, 0.72, 1, 1)
+
+[node name="Bot" type="Node2D" parent="."]
+position = Vector2(1020, 532)
+script = ExtResource("3_fighter")
+fighter_id = 2
+fighter_name = "ROBO-BOT"
+facing = -1.0
+base_color = Color(1, 0.32, 0.28, 1)
+
+[node name="BotAI" type="Node" parent="."]
+script = ExtResource("4_bot")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="TopHUD" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 130.0
+grow_horizontal = 2
+
+[node name="P1Panel" type="Panel" parent="CanvasLayer/TopHUD"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 20.0
+offset_right = 472.0
+offset_bottom = 112.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="P1HPLabel" type="Label" parent="CanvasLayer/TopHUD/P1Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 8.0
+offset_right = 424.0
+offset_bottom = 32.0
+text = "YOU (P1): 100 / 100"
+
+[node name="P1HPBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P1Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 34.0
+offset_right = 424.0
+offset_bottom = 58.0
+value = 100.0
+show_percentage = false
+
+[node name="P1UltBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P1Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 66.0
+offset_right = 424.0
+offset_bottom = 82.0
+value = 0.0
+show_percentage = false
+
+[node name="CenterPanel" type="Panel" parent="CanvasLayer/TopHUD"]
+layout_mode = 0
+offset_left = 540.0
+offset_top = 18.0
+offset_right = 740.0
+offset_bottom = 116.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="TimerLabel" type="Label" parent="CanvasLayer/TopHUD/CenterPanel"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = 190.0
+offset_bottom = 54.0
+theme_override_font_sizes/font_size = 32
+text = "60"
+horizontal_alignment = 1
+
+[node name="DiffButton" type="Button" parent="CanvasLayer/TopHUD/CenterPanel"]
+layout_mode = 0
+offset_left = 30.0
+offset_top = 58.0
+offset_right = 170.0
+offset_bottom = 88.0
+text = "Bot: Normal"
+
+[node name="P2Panel" type="Panel" parent="CanvasLayer/TopHUD"]
+layout_mode = 0
+offset_left = 808.0
+offset_top = 20.0
+offset_right = 1248.0
+offset_bottom = 112.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="P2HPLabel" type="Label" parent="CanvasLayer/TopHUD/P2Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 8.0
+offset_right = 424.0
+offset_bottom = 32.0
+text = "BOT (Normal): 100 / 100"
+horizontal_alignment = 2
+
+[node name="P2HPBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P2Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 34.0
+offset_right = 424.0
+offset_bottom = 58.0
+value = 100.0
+show_percentage = false
+
+[node name="P2UltBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P2Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 66.0
+offset_right = 424.0
+offset_bottom = 82.0
+value = 0.0
+show_percentage = false
+
+[node name="GestureHUD" type="Panel" parent="CanvasLayer"]
+offset_left = 32.0
+offset_top = 586.0
+offset_right = 680.0
+offset_bottom = 694.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="StatusLabel" type="Label" parent="CanvasLayer/GestureHUD"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 630.0
+offset_bottom = 34.0
+text = "CV Camera: WAITING..."
+
+[node name="MoveLabel" type="Label" parent="CanvasLayer/GestureHUD"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 40.0
+offset_right = 630.0
+offset_bottom = 66.0
+theme_override_font_sizes/font_size = 18
+text = "Gesture: IDLE"
+
+[node name="FingersLabel" type="Label" parent="CanvasLayer/GestureHUD"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 72.0
+offset_right = 630.0
+offset_bottom = 96.0
+text = "Fingers [T,I,M,R,P]: [0, 0, 0, 0, 0]"
+
+[node name="BannerLabel" type="Label" parent="CanvasLayer"]
+visible = false
+offset_left = 140.0
+offset_top = 175.0
+offset_right = 1140.0
+offset_bottom = 245.0
+theme_override_font_sizes/font_size = 38
+text = "ULTIMATE MOVE!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="GameOverPanel" type="Panel" parent="CanvasLayer"]
+visible = false
+offset_left = 390.0
+offset_top = 180.0
+offset_right = 890.0
+offset_bottom = 520.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/GameOverPanel"]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 24.0
+offset_right = 472.0
+offset_bottom = 316.0
+theme_override_constants/separation = 16
+
+[node name="WinnerLabel" type="Label" parent="CanvasLayer/GameOverPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "YOU WIN!!"
+horizontal_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="CanvasLayer/GameOverPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Stats"
+horizontal_alignment = 1
+
+[node name="RematchButton" type="Button" parent="CanvasLayer/GameOverPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "REMATCH (R)"
