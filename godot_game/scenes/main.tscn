@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3 uid="uid://spell_arena_main"]
+[gd_scene load_steps=7 format=3 uid="uid://spell_arena_main"]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/udp_receiver.gd" id="2_udp"]
 [ext_resource type="Script" path="res://scripts/fighter.gd" id="3_fighter"]
 [ext_resource type="Script" path="res://scripts/bot_ai.gd" id="4_bot"]
+[ext_resource type="Script" path="res://scripts/hand_guide.gd" id="5_guide"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.08, 0.1, 0.16, 0.85)
@@ -213,6 +214,40 @@ theme_override_font_sizes/font_size = 38
 text = "ULTIMATE MOVE!"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="StartPanel" type="Panel" parent="CanvasLayer"]
+offset_left = 140.0
+offset_top = 110.0
+offset_right = 1140.0
+offset_bottom = 600.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="TitleLabel" type="Label" parent="CanvasLayer/StartPanel"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 980.0
+offset_bottom = 64.0
+theme_override_font_sizes/font_size = 30
+text = "สรุป 4 ท่าต่อสู้ — Spell Arena Duel"
+horizontal_alignment = 1
+
+[node name="HandGuide" type="Control" parent="CanvasLayer/StartPanel"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 74.0
+offset_right = 980.0
+offset_bottom = 390.0
+script = ExtResource("5_guide")
+
+[node name="StartButton" type="Button" parent="CanvasLayer/StartPanel"]
+layout_mode = 0
+offset_left = 340.0
+offset_top = 410.0
+offset_right = 660.0
+offset_bottom = 466.0
+theme_override_font_sizes/font_size = 24
+text = "เริ่มต่อสู้! (กด Space)"
 
 [node name="GameOverPanel" type="Panel" parent="CanvasLayer"]
 visible = false

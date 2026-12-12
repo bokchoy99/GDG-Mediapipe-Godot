@@ -21,6 +21,8 @@ extends Node2D
 @onready var camera_placeholder: Label = $CanvasLayer/CameraPanel/PlaceholderLabel
 
 @onready var banner_label: Label = $CanvasLayer/BannerLabel
+@onready var start_panel: Panel = $CanvasLayer/StartPanel
+@onready var start_button: Button = $CanvasLayer/StartPanel/StartButton
 @onready var game_over_panel: Panel = $CanvasLayer/GameOverPanel
 @onready var winner_label: Label = $CanvasLayer/GameOverPanel/VBox/WinnerLabel
 @onready var stats_label: Label = $CanvasLayer/GameOverPanel/VBox/StatsLabel
@@ -65,9 +67,21 @@ func _ready() -> void:
 	udp_receiver.gesture_received.connect(_on_udp_gesture)
 	udp_receiver.video_frame_received.connect(_on_video_frame)
 	rematch_button.pressed.connect(_start_match)
+	start_button.pressed.connect(_on_start_pressed)
 	diff_button.pressed.connect(_cycle_difficulty)
 
 	bot_ai.setup(bot, player)
+	_show_start_guide()
+
+
+func _show_start_guide() -> void:
+	match_running = false
+	start_panel.visible = true
+	game_over_panel.visible = false
+
+
+func _on_start_pressed() -> void:
+	start_panel.visible = false
 	_start_match()
 
 
@@ -119,7 +133,9 @@ func _process(delta: float) -> void:
 			floating_texts.remove_at(i)
 
 	if not match_running:
-		if Input.is_key_pressed(KEY_R):
+		if start_panel.visible and (Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER)):
+			_on_start_pressed()
+		elif not start_panel.visible and Input.is_key_pressed(KEY_R):
 			_start_match()
 		queue_redraw()
 		return
