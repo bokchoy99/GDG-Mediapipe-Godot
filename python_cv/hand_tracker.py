@@ -270,6 +270,9 @@ def run_tracker(args: argparse.Namespace) -> None:
                 break
             elif key in (ord("n"), ord("N")):
                 show_ids = not show_ids
+            # รองรับการกดปุ่ม X ปิดหน้าต่าง OpenCV โดยตรง
+            if cv2.getWindowProperty("GDG KMUTT - 21-Joint Hand Tracker", cv2.WND_PROP_VISIBLE) < 1:
+                break
     finally:
         cap.release()
         cv2.destroyAllWindows()
