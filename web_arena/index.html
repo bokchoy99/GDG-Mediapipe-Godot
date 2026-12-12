@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spell Arena Duel — สนามประลองท่ามือ (GDG KMUTT)</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Leelawadee UI", "Tahoma", system-ui, sans-serif; }
+    body {
+      margin: 0; background: #0b0f1a; color: #eef2ff;
+      display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 14px;
+    }
+    .toolbar {
+      width: 100%; max-width: 1120px; background: #141b2d; border: 1px solid #2b3a5e;
+      border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap;
+      gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px;
+    }
+    .toolbar .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    label { font-size: 13px; color: #9fb2d9; }
+    input, select, button {
+      border-radius: 8px; border: 1px solid #354770; background: #0e1422; color: #fff;
+      padding: 7px 11px; font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+    button.primary { background: #2563eb; border-color: #3b82f6; }
+    button.primary:hover { background: #1d4ed8; }
+    button.warn { background: #dc2626; border-color: #ef4444; }
+    .badge {
+      padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: #1e293b; border: 1px solid #334155;
+    }
+    .badge.ok { background: #064e3b; border-color: #10b981; color: #6ee7b7; }
+    .arena-wrap {
+      width: 100%; max-width: 1120px; position: relative;
+      border-radius: 14px; overflow: hidden; border: 2px solid #2a3a60;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+    canvas { width: 100%; height: auto; display: block; background: #0d1322; }
+    .hint {
+      max-width: 1120px; width: 100%; margin-top: 10px; font-size: 13px; color: #94a3b8;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="group">
+      <label>เซิร์ฟเวอร์ WS:</label>
+      <input id="wsUrl" value="ws://localhost:8765" style="width: 195px;" />
+      <label>ห้อง:</label>
+      <input id="roomInput" value="KMUTT1" style="width: 95px; text-transform: uppercase;" />
+      <button id="joinBtn" class="primary">เชื่อมต่อห้อง</button>
+      <span id="connBadge" class="badge">ยังไม่เชื่อมต่อ</span>
+    </div>
+    <div class="group">
+      <label>โหมด:</label>
+      <select id="modeSelect">
+        <option value="PVP">แข่ง 1v1 (P1 vs P2 ผ่านกล้อง)</option>
+        <option value="BOT">ซ้อมเดี่ยว (P1 vs บอท)</option>
+      </select>
+      <button id="rematchBtn" class="warn">เริ่มเกมใหม่ (R)</button>
+    </div>
+  </div>
+
+  <div class="arena-wrap">
+    <canvas id="arena" width="1280" height="720"></canvas>
+  </div>
+
+  <div class="hint">
+    <div>4 ท่า: <b>Attack</b> (กำหมัด) | <b>เกราะ</b> (แบมือ) | <b>Dodge</b> (2 นิ้ว) | <b>Ultimate</b> (ท่าร็อก / ไลก์ / จีบนิ้ว / พนมมือ)</div>
+    <div>ทดสอบคีย์บอร์ด — P1: <b>J/K/L/Space</b> | P2: <b>1/2/3/Enter</b> | <b>R</b>: เริ่มใหม่</div>
+  </div>
+
+<script>
+const canvas = document.getElementById("arena");
+const ctx = canvas.getContext("2d");
+
+const wsUrlInput = document.getElementById("wsUrl");
+const roomInput = document.getElementById("roomInput");
+const joinBtn = document.getElementById("joinBtn");
+const connBadge = document.getElementById("connBadge");
+const modeSelect = document.getElementById("modeSelect");
+const rematchBtn = document.getElementById("rematchBtn");
+
+// URL params support: ?room=KMUTT1&ws=ws://...
+const params = new URLSearchParams(location.search);
+if (params.get("room")) roomInput.value = params.get("room").toUpperCase();
+if (params.get("ws")) wsUrlInput.value = params.get("ws");
+
+const MOVE_LABEL = {
+  ATTACK: "Attack",
+  SHIELD: "เกราะ",
+  DODGE: "Dodge",
+  ULTIMATE: "Ultimate",
+  IDLE: "รอท่ามือ...",
+};
+
+function makeFighter(id, name, x, facing, color) {
+  return {
+    id, name, x, baseY: 520, y: 520, facing, color,
+    hp: 100, maxHp: 100, ult: 0, maxUlt: 100,
+    shieldTimer: 0, dodgeTimer: 0,
+    attackCd: 0, shieldCd: 0, dodgeCd: 0,
+    hurtFlash: 0, castAnim: 0,
+    fingers: [0,0,0,0,0], currentMove: "รอท่ามือ...",
+    hits: 0, ultUsed: 0, lastAction: "IDLE",
+  };
+}
+
+let p1 = makeFighter(1, "ผู้เล่น 1", 260, 1, "#38bdf8");
+let p2 = makeFighter(2, "ผู้เล่น 2", 1020, -1, "#f87171");
+let projectiles = [];
+let floatingTexts = [];
+let timeLeft = 60;
+let matchRunning = true;
+let screenShake = 0;
+let bannerText = "";
+let bannerTimer = 0;
+let botThinkTimer = 0.6;
+let ws = null;
+
+function resetMatch() {
+  const n1 = p1.name, n2 = modeSelect.value === "BOT" ? "บอท" : p2.name;
+  p1 = makeFighter(1, n1, 260, 1, "#38bdf8");
+  p2 = makeFighter(2, n2, 1020, -1, "#f87171");
+  projectiles = [];
+  floatingTexts = [];
+  timeLeft = 60;
+  matchRunning = true;
+  bannerTimer = 0;
+  botThinkTimer = 0.6;
+}
+
+modeSelect.addEventListener("change", () => {
+  if (modeSelect.value === "BOT") p2.name = "บอท";
+  else if (p2.name === "บอท") p2.name = "ผู้เล่น 2";
+  resetMatch();
+});
+rematchBtn.addEventListener("click", resetMatch);
+
+function spawnText(x, y, text, color = "#fff") {
+  floatingTexts.push({ x, y, text, color, life: 0.9 });
+}
+
+function performAction(f, action) {
+  if (!matchRunning || f.hp <= 0) return false;
+  if (action === "ATTACK") {
+    if (f.attackCd > 0 || f.shieldTimer > 0 || f.dodgeTimer > 0) return false;
+    f.attackCd = 0.45;
+    f.castAnim = 0.2;
+    f.ult = Math.min(100, f.ult + 15);
+    projectiles.push({
+      owner: f.id, x: f.x + f.facing * 46, y: f.y - 38,
+      vx: f.facing * 680, r: 17, dmg: 12, pierce: false, isUlt: false,
+      color: f.id === 1 ? "#38bdf8" : "#fb7185", trail: [],
+    });
+    spawnText(f.x, f.y - 110, "Attack", "#bae6fd");
+    return true;
+  }
+  if (action === "SHIELD") {
+    if (f.shieldCd > 0 || f.shieldTimer > 0 || f.dodgeTimer > 0) return false;
+    f.shieldTimer = 0.85;
+    f.shieldCd = 1.45;
+    spawnText(f.x, f.y - 110, "เกราะ", "#67e8f9");
+    return true;
+  }
+  if (action === "DODGE") {
+    if (f.dodgeCd > 0 || f.dodgeTimer > 0) return false;
+    f.shieldTimer = 0;
+    f.dodgeTimer = 0.65;
+    f.dodgeCd = 1.25;
+    f.ult = Math.min(100, f.ult + 10);
+    spawnText(f.x, f.y - 110, "Dodge", "#e879f9");
+    return true;
+  }
+  if (action === "ULTIMATE") {
+    if (f.ult < 100 || f.dodgeTimer > 0) return false;
+    f.ult = 0;
+    f.attackCd = 0.6;
+    f.castAnim = 0.4;
+    f.ultUsed++;
+    projectiles.push({
+      owner: f.id, x: f.x + f.facing * 52, y: f.y - 40,
+      vx: f.facing * 560, r: 34, dmg: 30, pierce: true, isUlt: true,
+      color: "#f97316", trail: [],
+    });
+    bannerText = `${f.name}: Ultimate!!`;
+    bannerTimer = 1.5;
+    return true;
+  }
+  return false;
+}
+
+// WebSocket Connection
+function connectWS() {
+  if (ws) { ws.close(); ws = null; }
+  const url = wsUrlInput.value.trim();
+  const room = roomInput.value.trim().toUpperCase() || "KMUTT1";
+  roomInput.value = room;
+
+  connBadge.textContent = "กำลังเชื่อมต่อ...";
+  connBadge.className = "badge";
+
+  ws = new WebSocket(url);
+  ws.onopen = () => {
+    connBadge.textContent = `เชื่อมต่อแล้ว (ห้อง ${room})`;
+    connBadge.className = "badge ok";
+    ws.send(JSON.stringify({ type: "join", role: "arena", room }));
+  };
+  ws.onclose = () => {
+    connBadge.textContent = "หลุดการเชื่อมต่อ";
+    connBadge.className = "badge";
+  };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "room_state") {
+      p1.name = msg.p1 || "ผู้เล่น 1 (รอกล้อง)";
+      if (modeSelect.value === "PVP") {
+        p2.name = msg.p2 || "ผู้เล่น 2 (รอกล้อง)";
+      }
+    } else if (msg.type === "gesture") {
+      const target = msg.slot === 1 ? p1 : (modeSelect.value === "PVP" ? p2 : null);
+      if (!target) return;
+      target.name = msg.player || target.name;
+      target.fingers = msg.fingers || [0,0,0,0,0];
+      target.currentMove = MOVE_LABEL[msg.action] || msg.action;
+      if (["ATTACK", "SHIELD", "DODGE", "ULTIMATE"].includes(msg.action)) {
+        if (msg.action !== target.lastAction || msg.action === "ATTACK") {
+          performAction(target, msg.action);
+        }
+      }
+      target.lastAction = msg.action;
+    }
+  };
+}
+
+joinBtn.addEventListener("click", connectWS);
+
+// Keyboard fallback
+window.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (k === "r") { resetMatch(); return; }
+  if (k === "j") performAction(p1, "ATTACK");
+  else if (k === "k") performAction(p1, "SHIELD");
+  else if (k === "l") performAction(p1, "DODGE");
+  else if (e.code === "Space") { e.preventDefault(); performAction(p1, "ULTIMATE"); }
+
+  if (modeSelect.value === "PVP") {
+    if (k === "1") performAction(p2, "ATTACK");
+    else if (k === "2") performAction(p2, "SHIELD");
+    else if (k === "3") performAction(p2, "DODGE");
+    else if (e.key === "Enter") performAction(p2, "ULTIMATE");
+  }
+});
+
+function updateBot(dt) {
+  if (modeSelect.value !== "BOT" || !matchRunning) return;
+  botThinkTimer -= dt;
+  if (botThinkTimer > 0) return;
+  botThinkTimer = 0.55 + Math.random() * 0.2;
+
+  const threat = projectiles.find(pr => pr.owner === 1 && pr.x > 640 && pr.x < p2.x);
+  if (threat && Math.random() < 0.5) {
+    if (threat.pierce || Math.random() < 0.4) {
+      if (performAction(p2, "DODGE")) return;
+    } else {
+      if (performAction(p2, "SHIELD")) return;
+    }
+  }
+  if (p2.ult >= 100 && performAction(p2, "ULTIMATE")) return;
+  if (Math.random() < 0.8) performAction(p2, "ATTACK");
+}
+
+function updateFighter(f, dt, t) {
+  f.attackCd = Math.max(0, f.attackCd - dt);
+  f.shieldCd = Math.max(0, f.shieldCd - dt);
+  f.dodgeCd = Math.max(0, f.dodgeCd - dt);
+  f.hurtFlash = Math.max(0, f.hurtFlash - dt);
+  f.castAnim = Math.max(0, f.castAnim - dt);
+  f.shieldTimer = Math.max(0, f.shieldTimer - dt);
+
+  if (f.dodgeTimer > 0) {
+    f.dodgeTimer = Math.max(0, f.dodgeTimer - dt);
+    f.y += ((f.baseY - 115) - f.y) * Math.min(1, 14 * dt);
+  } else {
+    const bob = Math.sin(t * 4 + f.id) * 4;
+    f.y += ((f.baseY + bob) - f.y) * Math.min(1, 10 * dt);
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const t = now / 1000;
+
+  if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
+  if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    floatingTexts[i].y -= 48 * dt;
+    floatingTexts[i].life -= dt;
+    if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  if (matchRunning) {
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (timeLeft <= 0) matchRunning = false;
+
+    updateFighter(p1, dt, t);
+    updateFighter(p2, dt, t);
+    updateBot(dt);
+
+    for (const pr of projectiles) {
+      pr.trail.push({ x: pr.x, y: pr.y });
+      if (pr.trail.length > 8) pr.trail.shift();
+      pr.x += pr.vx * dt;
+    }
+
+    // Projectile Clash
+    for (let i = 0; i < projectiles.length; i++) {
+      const a = projectiles[i];
+      if (a.dead) continue;
+      for (let j = i + 1; j < projectiles.length; j++) {
+        const b = projectiles[j];
+        if (b.dead || a.owner === b.owner) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) {
+          if (a.isUlt && b.isUlt) {
+            spawnText((a.x + b.x)/2, (a.y + b.y)/2, "BEAM CLASH!!", "#fde047");
+            screenShake = 12;
+            a.dead = true; b.dead = true;
+          } else if (a.isUlt) { b.dead = true; }
+          else if (b.isUlt) { a.dead = true; }
+          else {
+            spawnText((a.x + b.x)/2, (a.y + b.y)/2, "ปะทะ!", "#fff");
+            a.dead = true; b.dead = true;
+          }
+        }
+      }
+    }
+
+    // Hit Check
+    for (const pr of projectiles) {
+      if (pr.dead) continue;
+      if (pr.x < -60 || pr.x > 1340) { pr.dead = true; continue; }
+      const target = pr.owner === 1 ? p2 : p1;
+      const attacker = pr.owner === 1 ? p1 : p2;
+      if (Math.hypot(pr.x - target.x, pr.y - (target.y - 40)) < pr.r + 32) {
+        pr.dead = true;
+        if (target.dodgeTimer > 0) {
+          spawnText(target.x, target.y - 70, "Dodge!", "#e879f9");
+        } else if (target.shieldTimer > 0 && !pr.pierce) {
+          target.ult = Math.min(100, target.ult + 22);
+          spawnText(target.x, target.y - 70, "เกราะกันได้!", "#22d3ee");
+          projectiles.push({
+            owner: target.id, x: target.x + target.facing * 44, y: target.y - 38,
+            vx: target.facing * 780, r: 12, dmg: 8, pierce: false, isUlt: false,
+            color: "#fde047", trail: [],
+          });
+        } else {
+          const dmg = target.shieldTimer > 0 ? Math.round(pr.dmg * 0.65) : pr.dmg;
+          target.hp = Math.max(0, target.hp - dmg);
+          target.hurtFlash = 0.22;
+          target.ult = Math.min(100, target.ult + 12);
+          attacker.hits++;
+          screenShake = pr.isUlt ? 10 : 4.5;
+          spawnText(target.x, target.y - 70, `-${dmg}`, "#f87171");
+          if (target.hp <= 0) matchRunning = false;
+        }
+      }
+    }
+    projectiles = projectiles.filter(p => !p.dead);
+  }
+
+  drawScene(t);
+  requestAnimationFrame(loop);
+}
+
+function drawFighter(f, t) {
+  ctx.save();
+  const sx = (Math.random() - 0.5) * screenShake;
+  const sy = (Math.random() - 0.5) * screenShake;
+  ctx.translate(f.x + sx, f.y + sy);
+
+  if (f.dodgeTimer > 0) ctx.globalAlpha = 0.55;
+  const col = f.hurtFlash > 0 ? "#ffffff" : f.color;
+
+  // Shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, f.baseY - f.y + 8, 32, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Robe
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(-24, 6); ctx.lineTo(24, 6); ctx.lineTo(15, -42); ctx.lineTo(-15, -42);
+  ctx.closePath(); ctx.fill();
+
+  // Head + Hat
+  ctx.beginPath(); ctx.arc(0, -58, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-24, -70); ctx.lineTo(24, -70); ctx.lineTo(-f.facing * 6, -104);
+  ctx.closePath(); ctx.fill();
+
+  // Eye
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(f.facing * 7, -60, 4, 0, Math.PI * 2); ctx.fill();
+
+  // Staff
+  const hx = f.facing * (28 + (f.castAnim > 0 ? 15 : 0));
+  ctx.strokeStyle = "#d4b483"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(f.facing * 12, -32); ctx.lineTo(hx, -42); ctx.stroke();
+  ctx.fillStyle = f.ult >= 100 ? "#fde047" : "#fff";
+  ctx.beginPath(); ctx.arc(hx, -44, 8, 0, Math.PI * 2); ctx.fill();
+
+  // Ult Ready Aura
+  if (f.ult >= 100) {
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.8)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, -42, 46 + Math.sin(t * 8) * 5, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Shield
+  if (f.shieldTimer > 0) {
+    ctx.fillStyle = "rgba(34, 211, 238, 0.22)";
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.95)";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(f.facing * 8, -40, 54, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHUDPanel(x, y, f, alignRight = false) {
+  ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(x, y, 440, 96, 10); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = "#f8fafc"; ctx.font = "bold 18px Leelawadee UI, Tahoma, sans-serif";
+  ctx.textAlign = alignRight ? "right" : "left";
+  ctx.fillText(`${f.name}: ${f.hp} / ${f.maxHp}`, alignRight ? x + 424 : x + 16, y + 28);
+
+  // HP Bar
+  ctx.fillStyle = "#1e293b"; ctx.fillRect(x + 16, y + 38, 408, 22);
+  ctx.fillStyle = f.id === 1 ? "#38bdf8" : "#f87171";
+  ctx.fillRect(x + 16, y + 38, 408 * (f.hp / f.maxHp), 22);
+
+  // Ult Bar
+  ctx.fillStyle = "#1e293b"; ctx.fillRect(x + 16, y + 68, 408, 14);
+  ctx.fillStyle = f.ult >= 100 ? "#facc15" : "#a855f7";
+  ctx.fillRect(x + 16, y + 68, 408 * (f.ult / f.maxUlt), 14);
+}
+
+function drawBottomGestureBox(x, f) {
+  ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(x, 585, 520, 108, 10); ctx.fill(); ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = f.color; ctx.font = "bold 17px Leelawadee UI, Tahoma, sans-serif";
+  ctx.fillText(`${f.name} — ท่าปัจจุบัน: ${f.currentMove}`, x + 16, 616);
+
+  const names = ["โป้ง", "ชี้", "กลาง", "นาง", "ก้อย"];
+  for (let i = 0; i < 5; i++) {
+    const bx = x + 16 + i * 96;
+    const on = f.fingers[i] === 1;
+    ctx.fillStyle = on ? "#10b981" : "#334155";
+    ctx.beginPath(); ctx.roundRect(bx, 634, 84, 40, 6); ctx.fill();
+    ctx.fillStyle = on ? "#052e16" : "#cbd5e1";
+    ctx.font = "bold 14px Leelawadee UI, Tahoma, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${names[i]}: ${on ? 1 : 0}`, bx + 42, 659);
+  }
+}
+
+function drawScene(t) {
+  ctx.fillStyle = "#0b1020"; ctx.fillRect(0, 0, 1280, 720);
+  ctx.fillStyle = "#11182c"; ctx.fillRect(0, 380, 1280, 340);
+
+  // Grid
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.12)"; ctx.lineWidth = 1;
+  for (let gx = 0; gx <= 1280; gx += 80) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 540); ctx.stroke(); }
+  for (let gy = 80; gy <= 540; gy += 80) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1280, gy); ctx.stroke(); }
+
+  // Floor
+  ctx.fillStyle = "#1e293b"; ctx.fillRect(120, 530, 1040, 26);
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(120, 530); ctx.lineTo(1160, 530); ctx.stroke();
+
+  drawFighter(p1, t);
+  drawFighter(p2, t);
+
+  // Projectiles
+  for (const pr of projectiles) {
+    for (let i = 0; i < pr.trail.length; i++) {
+      ctx.fillStyle = pr.color;
+      ctx.globalAlpha = ((i + 1) / pr.trail.length) * 0.3;
+      ctx.beginPath(); ctx.arc(pr.trail[i].x, pr.trail[i].y, pr.r * 0.75, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = pr.color;
+    ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r * 0.45, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Floating texts
+  ctx.textAlign = "center";
+  ctx.font = "bold 22px Leelawadee UI, Tahoma, sans-serif";
+  for (const ft of floatingTexts) {
+    ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // HUD
+  drawHUDPanel(32, 20, p1, false);
+  drawHUDPanel(808, 20, p2, true);
+
+  // Timer
+  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+  ctx.beginPath(); ctx.roundRect(560, 20, 160, 82, 10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 36px Leelawadee UI, Tahoma, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(String(Math.ceil(timeLeft)).padStart(2, "0"), 640, 72);
+
+  drawBottomGestureBox(32, p1);
+  drawBottomGestureBox(728, p2);
+
+  if (bannerTimer > 0) {
+    ctx.fillStyle = "#fde047"; ctx.font = "bold 40px Leelawadee UI, Tahoma, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(bannerText, 640, 195);
+  }
+
+  if (!matchRunning) {
+    ctx.fillStyle = "rgba(8, 12, 24, 0.85)";
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(390, 190, 500, 280, 14); ctx.fill(); ctx.stroke();
+    let msg = "เสมอ!";
+    let col = "#facc15";
+    if (p1.hp > p2.hp) { msg = `${p1.name} ชนะ!!`; col = "#38bdf8"; }
+    else if (p2.hp > p1.hp) { msg = `${p2.name} ชนะ!!`; col = "#f87171"; }
+
+    ctx.fillStyle = col; ctx.font = "bold 36px Leelawadee UI, Tahoma, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(msg, 640, 265);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "19px Leelawadee UI, Tahoma, sans-serif";
+    ctx.fillText(`เวลาที่เหลือ: ${Math.ceil(timeLeft)} วินาที`, 640, 320);
+    ctx.fillText(`P1 โจมตีโดน ${p1.hits} ครั้ง  |  P2 โจมตีโดน ${p2.hits} ครั้ง`, 640, 355);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("กด [R] หรือปุ่ม 'เริ่มเกมใหม่' ด้านบนเพื่อแข่งอีกรอบ", 640, 415);
+  }
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -113,7 +113,7 @@ func perform_action(action: String, move_name: String = "", spell_type: String =
 				return false
 			attack_cd = 0.48
 			cast_anim = 0.22
-			var m_name := move_name if move_name != "" else "Power Blast!"
+			var m_name := "Attack"
 			last_move_name = m_name
 			add_ult_charge(15)
 			cast_spell.emit(self, "FIREBALL", m_name, position + Vector2(facing * 46.0, -38.0))
@@ -126,8 +126,7 @@ func perform_action(action: String, move_name: String = "", spell_type: String =
 			is_shielding = true
 			shield_timer = 0.85
 			shield_cd = 1.45
-			var m_name := move_name if move_name != "" else "Aegis Barrier!"
-			move_banner.emit(self, m_name, false)
+			move_banner.emit(self, "เกราะ", false)
 			return true
 
 		"DODGE":
@@ -138,8 +137,7 @@ func perform_action(action: String, move_name: String = "", spell_type: String =
 			dodge_timer = 0.65
 			dodge_cd = 1.25
 			add_ult_charge(10)
-			var m_name := move_name if move_name != "" else "Shadow Blink!"
-			move_banner.emit(self, m_name, false)
+			move_banner.emit(self, "Dodge", false)
 			return true
 
 		"ULTIMATE":
@@ -150,17 +148,10 @@ func perform_action(action: String, move_name: String = "", spell_type: String =
 			attack_cd = 0.6
 			cast_anim = 0.4
 			ult_count += 1
-			var m_name := move_name if move_name != "" else "Secret Ultimate!"
-			var s_type := spell_type if spell_type in ["METEOR", "RAPID", "DRAIN", "CHAOS"] else "METEOR"
+			var m_name := "Ultimate"
 			last_move_name = m_name
 			move_banner.emit(self, m_name, true)
-
-			if s_type == "RAPID":
-				_rapid_queue = 3
-				_rapid_timer = 0.0
-				_rapid_name = m_name
-			else:
-				cast_spell.emit(self, s_type, m_name, position + Vector2(facing * 52.0, -40.0))
+			cast_spell.emit(self, "METEOR", m_name, position + Vector2(facing * 52.0, -40.0))
 			return true
 
 	return false

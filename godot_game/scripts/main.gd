@@ -33,11 +33,23 @@ var floating_texts: Array[Dictionary] = []
 var screen_shake: float = 0.0
 var banner_timer: float = 0.0
 var _last_udp_action: String = "IDLE"
-var _diff_modes: Array[String] = ["Easy", "Normal", "Chaos"]
+var _diff_modes: Array[String] = ["ง่าย", "ปกติ", "โหด"]
 var _diff_idx: int = 1
+var _thai_font: Font
 
 
 func _ready() -> void:
+	var sf := SystemFont.new()
+	sf.font_names = PackedStringArray(["Leelawadee UI", "Tahoma", "Noto Sans Thai", "Arial"])
+	_thai_font = sf
+	var theme := Theme.new()
+	theme.default_font = _thai_font
+	for child in $CanvasLayer.get_children():
+		if child is Control:
+			child.theme = theme
+
+	player.fighter_name = "ผู้เล่น (P1)"
+	bot.fighter_name = "บอท"
 	player.cast_spell.connect(_on_fighter_cast_spell)
 	player.hp_changed.connect(_on_hp_changed)
 	player.ult_changed.connect(_on_ult_changed)
@@ -78,7 +90,8 @@ func _cycle_difficulty() -> void:
 	_diff_idx = (_diff_idx + 1) % _diff_modes.size()
 	var mode := _diff_modes[_diff_idx]
 	bot_ai.difficulty = mode
-	diff_button.text = "Bot: " + mode
+	diff_button.text = "บอท: " + mode
+	p2_hp_label.text = "บอท (%s): %d / %d" % [bot_ai.difficulty, bot.hp, Fighter.MAX_HP]
 
 
 func _process(delta: float) -> void:
@@ -128,13 +141,13 @@ func _process(delta: float) -> void:
 
 func _handle_keyboard_input() -> void:
 	if Input.is_key_pressed(KEY_J):
-		player.perform_action("ATTACK", "Key Blast!", "FIREBALL")
+		player.perform_action("ATTACK", "Attack", "FIREBALL")
 	elif Input.is_key_pressed(KEY_K):
-		player.perform_action("SHIELD", "Key Shield!")
+		player.perform_action("SHIELD", "เกราะ")
 	elif Input.is_key_pressed(KEY_L):
-		player.perform_action("DODGE", "Key Blink!")
+		player.perform_action("DODGE", "Dodge")
 	elif Input.is_key_pressed(KEY_SPACE):
-		player.perform_action("ULTIMATE", "Keyboard Meteor!", "METEOR")
+		player.perform_action("ULTIMATE", "Ultimate", "METEOR")
 
 
 func _on_udp_gesture(data: Dictionary) -> void:
@@ -208,9 +221,9 @@ func _process_projectiles() -> void:
 
 			match res["result"]:
 				"DODGED":
-					_spawn_floating_text(hit_center, "DODGED!", Color.VIOLET)
+					_spawn_floating_text(hit_center, "Dodge!", Color.VIOLET)
 				"BLOCKED":
-					_spawn_floating_text(hit_center, "BLOCKED!", Color.CYAN)
+					_spawn_floating_text(hit_center, "เกราะกันได้!", Color.CYAN)
 				"HIT":
 					attacker.hits_landed += 1
 					var dmg: int = res["damage"]
@@ -228,10 +241,10 @@ func _process_projectiles() -> void:
 func _on_hp_changed(fighter: Fighter, new_hp: int, max_hp: int) -> void:
 	if fighter.fighter_id == 1:
 		p1_hp_bar.value = new_hp
-		p1_hp_label.text = "YOU (P1): %d / %d" % [new_hp, max_hp]
+		p1_hp_label.text = "ผู้เล่น (P1): %d / %d" % [new_hp, max_hp]
 	else:
 		p2_hp_bar.value = new_hp
-		p2_hp_label.text = "BOT (%s): %d / %d" % [bot_ai.difficulty, new_hp, max_hp]
+		p2_hp_label.text = "บอท (%s): %d / %d" % [bot_ai.difficulty, new_hp, max_hp]
 
 
 func _on_ult_changed(fighter: Fighter, new_ult: int) -> void:
@@ -268,36 +281,34 @@ func _update_gesture_hud() -> void:
 	var connected := udp_receiver.is_connected_recent()
 	var data := udp_receiver.latest_data
 	if connected:
-		gesture_status_label.text = "CV Camera: CONNECTED (UDP :5005)"
+		gesture_status_label.text = "กล้อง CV: เชื่อมต่อแล้ว (UDP :5005)"
 		gesture_status_label.modulate = Color(0.3, 1.0, 0.5)
 	else:
-		gesture_status_label.text = "CV Camera: WAITING... (Keys: J=Atk K=Shd L=Dodge Space=Ult)"
+		gesture_status_label.text = "กล้อง CV: รอเชื่อมต่อ... (คีย์บอร์ด: J=Attack K=เกราะ L=Dodge Space=Ultimate)"
 		gesture_status_label.modulate = Color(1.0, 0.78, 0.3)
 
-	var act := str(data.get("action", "IDLE"))
 	var mv := str(data.get("move_name", "-"))
-	gesture_move_label.text = "Gesture: %s  |  %s" % [act, mv]
+	gesture_move_label.text = "ท่าปัจจุบัน: %s" % mv
 	var f = data.get("fingers", [0, 0, 0, 0, 0])
-	gesture_fingers_label.text = "Fingers [T,I,M,R,P]: %s" % str(f)
+	gesture_fingers_label.text = "นิ้ว [โป้ง,ชี้,กลาง,นาง,ก้อย]: %s" % str(f)
 
 
 func _end_match() -> void:
 	match_running = false
 	game_over_panel.visible = true
 	if player.hp > bot.hp:
-		winner_label.text = "YOU WIN!!"
+		winner_label.text = "คุณชนะ!!"
 		winner_label.modulate = Color(0.3, 0.95, 1.0)
 	elif bot.hp > player.hp:
-		winner_label.text = "BOT WINS!"
+		winner_label.text = "บอทชนะ!"
 		winner_label.modulate = Color(1.0, 0.4, 0.35)
 	else:
-		winner_label.text = "DRAW!"
+		winner_label.text = "เสมอ!"
 		winner_label.modulate = Color.YELLOW
 
 	stats_label.text = (
-		"Time Remaining: %ds\n" % int(ceilf(time_left))
-		+ "Your Hits: %d  |  Ultimates Used: %d\n" % [player.hits_landed, player.ult_count]
-		+ "Signature Move: %s\n\nPress [R] or click Rematch to play again!" % player.last_move_name
+		"เวลาที่เหลือ: %d วินาที\n" % int(ceilf(time_left))
+		+ "โจมตีโดน: %d ครั้ง  |  ใช้ Ultimate: %d ครั้ง\n\nกด [R] หรือปุ่ม เล่นอีกครั้ง" % [player.hits_landed, player.ult_count]
 	)
 
 
@@ -320,7 +331,7 @@ func _draw() -> void:
 	draw_line(Vector2(640, 140), Vector2(640, 535), Color(1.0, 1.0, 1.0, 0.08), 2.0)
 
 	# Floating Combat Texts
-	var font := ThemeDB.fallback_font
+	var font := _thai_font if _thai_font != null else ThemeDB.fallback_font
 	for ft in floating_texts:
 		var c: Color = ft["color"]
 		c.a = clampf(ft["life"] * 1.4, 0.0, 1.0)
