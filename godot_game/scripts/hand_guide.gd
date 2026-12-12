@@ -85,13 +85,13 @@ func _draw_cartoon_hand(center: Vector2, pose: String, accent: Color) -> void:
 			f_up = [true, false, false, true, true]
 
 	# Draw 4 fingers (Index -> Pinky)
-	var x_offsets := [-24.0, -8.0, 8.0, 24.0]
-	var lengths := [44.0, 50.0, 46.0, 36.0]
+	var x_offsets: Array[float] = [-24.0, -8.0, 8.0, 24.0]
+	var lengths: Array[float] = [44.0, 50.0, 46.0, 36.0]
 	for idx in range(4):
-		var fx := center.x + x_offsets[idx]
-		var base_y := center.y - 10.0
+		var fx: float = center.x + x_offsets[idx]
+		var base_y: float = center.y - 10.0
 		if f_up[idx]:
-			var tip_y := base_y - lengths[idx]
+			var tip_y: float = base_y - lengths[idx]
 			draw_line(Vector2(fx, base_y), Vector2(fx, tip_y), outline, 15.0)
 			draw_line(Vector2(fx, base_y), Vector2(fx, tip_y), skin, 11.0)
 			draw_circle(Vector2(fx, tip_y), 6.0, skin)
