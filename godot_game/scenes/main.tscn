@@ -55,34 +55,42 @@ grow_horizontal = 2
 [node name="P1Panel" type="Panel" parent="CanvasLayer/TopHUD"]
 layout_mode = 0
 offset_left = 32.0
-offset_top = 20.0
-offset_right = 472.0
-offset_bottom = 112.0
+offset_top = 16.0
+offset_right = 492.0
+offset_bottom = 128.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="P1HPLabel" type="Label" parent="CanvasLayer/TopHUD/P1Panel"]
 layout_mode = 0
 offset_left = 16.0
 offset_top = 8.0
-offset_right = 424.0
-offset_bottom = 32.0
-text = "YOU (P1): 100 / 100"
+offset_right = 444.0
+offset_bottom = 30.0
+text = "ผู้เล่น (P1) — พลังชีวิต HP: 100 / 100"
 
 [node name="P1HPBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P1Panel"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 34.0
-offset_right = 424.0
-offset_bottom = 58.0
+offset_top = 32.0
+offset_right = 444.0
+offset_bottom = 54.0
 value = 100.0
 show_percentage = false
+
+[node name="P1UltLabel" type="Label" parent="CanvasLayer/TopHUD/P1Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 60.0
+offset_right = 444.0
+offset_bottom = 80.0
+text = "เกจ Ultimate: 0%"
 
 [node name="P1UltBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P1Panel"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 66.0
-offset_right = 424.0
-offset_bottom = 82.0
+offset_top = 82.0
+offset_right = 444.0
+offset_bottom = 98.0
 value = 0.0
 show_percentage = false
 
@@ -114,36 +122,45 @@ text = "บอท: ปกติ"
 
 [node name="P2Panel" type="Panel" parent="CanvasLayer/TopHUD"]
 layout_mode = 0
-offset_left = 808.0
-offset_top = 20.0
+offset_left = 788.0
+offset_top = 16.0
 offset_right = 1248.0
-offset_bottom = 112.0
+offset_bottom = 128.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="P2HPLabel" type="Label" parent="CanvasLayer/TopHUD/P2Panel"]
 layout_mode = 0
 offset_left = 16.0
 offset_top = 8.0
-offset_right = 424.0
-offset_bottom = 32.0
-text = "BOT (Normal): 100 / 100"
+offset_right = 444.0
+offset_bottom = 30.0
+text = "บอท (ปกติ) — พลังชีวิต HP: 100 / 100"
 horizontal_alignment = 2
 
 [node name="P2HPBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P2Panel"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 34.0
-offset_right = 424.0
-offset_bottom = 58.0
+offset_top = 32.0
+offset_right = 444.0
+offset_bottom = 54.0
 value = 100.0
 show_percentage = false
+
+[node name="P2UltLabel" type="Label" parent="CanvasLayer/TopHUD/P2Panel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 60.0
+offset_right = 444.0
+offset_bottom = 80.0
+text = "เกจ Ultimate: 0%"
+horizontal_alignment = 2
 
 [node name="P2UltBar" type="ProgressBar" parent="CanvasLayer/TopHUD/P2Panel"]
 layout_mode = 0
 offset_left = 16.0
-offset_top = 66.0
-offset_right = 424.0
-offset_bottom = 82.0
+offset_top = 82.0
+offset_right = 444.0
+offset_bottom = 98.0
 value = 0.0
 show_percentage = false
 
@@ -280,4 +297,4 @@ horizontal_alignment = 1
 [node name="RematchButton" type="Button" parent="CanvasLayer/GameOverPanel/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "เล่นอีกครั้ง (R)"
+text = "กลับหน้าแรก / สอนท่า (R)"

@@ -343,10 +343,10 @@ function updateBot(dt) {
   if (modeSelect.value !== "BOT" || !matchRunning) return;
   botThinkTimer -= dt;
   if (botThinkTimer > 0) return;
-  botThinkTimer = 0.55 + Math.random() * 0.2;
+  botThinkTimer = 1.45 + Math.random() * 0.35;
 
   const threat = projectiles.find(pr => pr.owner === 1 && pr.x > 640 && pr.x < p2.x);
-  if (threat && Math.random() < 0.5) {
+  if (threat && Math.random() < 0.3) {
     if (threat.pierce || Math.random() < 0.4) {
       if (performAction(p2, "DODGE")) return;
     } else {
@@ -354,7 +354,7 @@ function updateBot(dt) {
     }
   }
   if (p2.ult >= 100 && performAction(p2, "ULTIMATE")) return;
-  if (Math.random() < 0.8) performAction(p2, "ATTACK");
+  if (Math.random() < 0.65) performAction(p2, "ATTACK");
 }
 
 function updateFighter(f, dt, t) {
@@ -508,22 +508,30 @@ function drawFighter(f, t) {
 }
 
 function drawHUDPanel(x, y, f, alignRight = false) {
-  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+  ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+  ctx.strokeStyle = f.id === 1 ? "rgba(56, 189, 248, 0.65)" : "rgba(248, 113, 113, 0.65)";
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(x, y, 470, 82, 10); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(x, y, 470, 96, 10); ctx.fill(); ctx.stroke();
 
-  ctx.fillStyle = "#f8fafc"; ctx.font = "bold 18px Leelawadee UI, Tahoma, sans-serif";
+  ctx.fillStyle = "#f8fafc"; ctx.font = "bold 17px Leelawadee UI, Tahoma, sans-serif";
   ctx.textAlign = alignRight ? "right" : "left";
-  ctx.fillText(`${f.name}: ${f.hp} / ${f.maxHp}`, alignRight ? x + 454 : x + 16, y + 26);
+  ctx.fillText(`${f.name}  —  พลังชีวิต HP: ${f.hp} / ${f.maxHp}`, alignRight ? x + 454 : x + 16, y + 25);
 
-  ctx.fillStyle = "#1e293b"; ctx.fillRect(x + 16, y + 34, 438, 20);
-  ctx.fillStyle = f.id === 1 ? "#38bdf8" : "#f87171";
-  ctx.fillRect(x + 16, y + 34, 438 * (f.hp / f.maxHp), 20);
+  // HP Bar (เขียวสำหรับ P1, แดงสำหรับ P2)
+  ctx.fillStyle = "#1e293b"; ctx.fillRect(x + 16, y + 33, 438, 22);
+  ctx.fillStyle = f.id === 1 ? "#22c55e" : "#ef4444";
+  ctx.fillRect(x + 16, y + 33, 438 * (f.hp / f.maxHp), 22);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 13px Leelawadee UI, Tahoma, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`HP ${f.hp}%`, x + 235, y + 49);
 
-  ctx.fillStyle = "#1e293b"; ctx.fillRect(x + 16, y + 60, 438, 12);
-  ctx.fillStyle = f.ult >= 100 ? "#facc15" : "#a855f7";
-  ctx.fillRect(x + 16, y + 60, 438 * (f.ult / f.maxUlt), 12);
+  // Ult Bar (ม่วง -> ทองเมื่อเต็ม 100%)
+  ctx.fillStyle = "#1e293b"; ctx.fillRect(x + 16, y + 63, 438, 22);
+  ctx.fillStyle = f.ult >= 100 ? "#facc15" : "#9333ea";
+  ctx.fillRect(x + 16, y + 63, 438 * (f.ult / f.maxUlt), 22);
+  ctx.fillStyle = f.ult >= 100 ? "#111827" : "#f8fafc";
+  ctx.font = "bold 13px Leelawadee UI, Tahoma, sans-serif";
+  ctx.fillText(f.ult >= 100 ? "Ultimate พร้อมใช้! (100%)" : `เกจ Ultimate: ${f.ult}%`, x + 235, y + 79);
 }
 
 function drawScene(t) {

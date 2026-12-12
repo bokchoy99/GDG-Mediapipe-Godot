@@ -11,7 +11,7 @@ var _player: Fighter
 func setup(bot_fighter: Fighter, player_fighter: Fighter) -> void:
 	_bot = bot_fighter
 	_player = player_fighter
-	_think_timer = 0.5
+	_think_timer = 1.2
 
 
 func step(delta: float, active_projectiles: Array[SpellProjectile]) -> void:
@@ -22,20 +22,24 @@ func step(delta: float, active_projectiles: Array[SpellProjectile]) -> void:
 	if _think_timer > 0.0:
 		return
 
-	var interval := 0.58
-	var defense_chance := 0.48
+	var interval := 1.45
+	var defense_chance := 0.30
+	var attack_chance := 0.65
 	match difficulty:
 		"ง่าย":
-			interval = 0.90
-			defense_chance = 0.25
+			interval = 2.20
+			defense_chance = 0.15
+			attack_chance = 0.55
 		"ปกติ":
-			interval = 0.55
-			defense_chance = 0.50
+			interval = 1.45
+			defense_chance = 0.30
+			attack_chance = 0.65
 		"โหด":
-			interval = 0.32
-			defense_chance = 0.72
+			interval = 0.85
+			defense_chance = 0.55
+			attack_chance = 0.78
 
-	_think_timer = interval + randf_range(-0.1, 0.15)
+	_think_timer = interval + randf_range(-0.15, 0.25)
 
 	var incoming_threat: SpellProjectile = null
 	for p in active_projectiles:
@@ -55,5 +59,5 @@ func step(delta: float, active_projectiles: Array[SpellProjectile]) -> void:
 		if _bot.perform_action("ULTIMATE", "Ultimate", "METEOR"):
 			return
 
-	if randf() < 0.78:
+	if randf() < attack_chance:
 		_bot.perform_action("ATTACK", "Attack", "FIREBALL")

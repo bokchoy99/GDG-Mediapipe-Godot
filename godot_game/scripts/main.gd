@@ -8,9 +8,11 @@ extends Node2D
 @onready var p1_hp_bar: ProgressBar = $CanvasLayer/TopHUD/P1Panel/P1HPBar
 @onready var p1_hp_label: Label = $CanvasLayer/TopHUD/P1Panel/P1HPLabel
 @onready var p1_ult_bar: ProgressBar = $CanvasLayer/TopHUD/P1Panel/P1UltBar
+@onready var p1_ult_label: Label = $CanvasLayer/TopHUD/P1Panel/P1UltLabel
 @onready var p2_hp_bar: ProgressBar = $CanvasLayer/TopHUD/P2Panel/P2HPBar
 @onready var p2_hp_label: Label = $CanvasLayer/TopHUD/P2Panel/P2HPLabel
 @onready var p2_ult_bar: ProgressBar = $CanvasLayer/TopHUD/P2Panel/P2UltBar
+@onready var p2_ult_label: Label = $CanvasLayer/TopHUD/P2Panel/P2UltLabel
 @onready var timer_label: Label = $CanvasLayer/TopHUD/CenterPanel/TimerLabel
 @onready var diff_button: Button = $CanvasLayer/TopHUD/CenterPanel/DiffButton
 
@@ -54,6 +56,12 @@ func _ready() -> void:
 
 	player.fighter_name = "ผู้เล่น (P1)"
 	bot.fighter_name = "บอท"
+
+	_style_bar(p1_hp_bar, Color(0.16, 0.78, 0.45), Color(0.1, 0.14, 0.22))
+	_style_bar(p1_ult_bar, Color(0.65, 0.35, 0.95), Color(0.1, 0.14, 0.22))
+	_style_bar(p2_hp_bar, Color(0.92, 0.28, 0.28), Color(0.1, 0.14, 0.22))
+	_style_bar(p2_ult_bar, Color(0.65, 0.35, 0.95), Color(0.1, 0.14, 0.22))
+
 	player.cast_spell.connect(_on_fighter_cast_spell)
 	player.hp_changed.connect(_on_hp_changed)
 	player.ult_changed.connect(_on_ult_changed)
@@ -66,12 +74,23 @@ func _ready() -> void:
 
 	udp_receiver.gesture_received.connect(_on_udp_gesture)
 	udp_receiver.video_frame_received.connect(_on_video_frame)
-	rematch_button.pressed.connect(_start_match)
+	rematch_button.pressed.connect(_show_start_guide)
 	start_button.pressed.connect(_on_start_pressed)
 	diff_button.pressed.connect(_cycle_difficulty)
 
 	bot_ai.setup(bot, player)
 	_show_start_guide()
+
+
+func _style_bar(bar: ProgressBar, fill_col: Color, bg_col: Color) -> void:
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = bg_col
+	bg.set_corner_radius_all(5)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_col
+	fill.set_corner_radius_all(5)
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill)
 
 
 func _show_start_guide() -> void:
@@ -136,7 +155,7 @@ func _process(delta: float) -> void:
 		if start_panel.visible and (Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER)):
 			_on_start_pressed()
 		elif not start_panel.visible and Input.is_key_pressed(KEY_R):
-			_start_match()
+			_show_start_guide()
 		queue_redraw()
 		return
 
@@ -265,17 +284,22 @@ func _process_projectiles() -> void:
 func _on_hp_changed(fighter: Fighter, new_hp: int, max_hp: int) -> void:
 	if fighter.fighter_id == 1:
 		p1_hp_bar.value = new_hp
-		p1_hp_label.text = "ผู้เล่น (P1): %d / %d" % [new_hp, max_hp]
+		p1_hp_label.text = "ผู้เล่น (P1) — พลังชีวิต HP: %d / %d" % [new_hp, max_hp]
 	else:
 		p2_hp_bar.value = new_hp
-		p2_hp_label.text = "บอท (%s): %d / %d" % [bot_ai.difficulty, new_hp, max_hp]
+		p2_hp_label.text = "บอท (%s) — พลังชีวิต HP: %d / %d" % [bot_ai.difficulty, new_hp, max_hp]
 
 
 func _on_ult_changed(fighter: Fighter, new_ult: int) -> void:
+	var ready_col := Color(0.98, 0.8, 0.1) if new_ult >= Fighter.MAX_ULT else Color(0.65, 0.35, 0.95)
 	if fighter.fighter_id == 1:
 		p1_ult_bar.value = new_ult
+		_style_bar(p1_ult_bar, ready_col, Color(0.1, 0.14, 0.22))
+		p1_ult_label.text = "เกจ Ultimate: %d%% %s" % [new_ult, "(พร้อมใช้!)" if new_ult >= Fighter.MAX_ULT else ""]
 	else:
 		p2_ult_bar.value = new_ult
+		_style_bar(p2_ult_bar, ready_col, Color(0.1, 0.14, 0.22))
+		p2_ult_label.text = "เกจ Ultimate: %d%% %s" % [new_ult, "(พร้อมใช้!)" if new_ult >= Fighter.MAX_ULT else ""]
 
 
 func _on_move_banner(fighter: Fighter, move_name: String, is_ultimate: bool) -> void:
@@ -332,7 +356,7 @@ func _end_match() -> void:
 
 	stats_label.text = (
 		"เวลาที่เหลือ: %d วินาที\n" % int(ceilf(time_left))
-		+ "โจมตีโดน: %d ครั้ง  |  ใช้ Ultimate: %d ครั้ง\n\nกด [R] หรือปุ่ม เล่นอีกครั้ง" % [player.hits_landed, player.ult_count]
+		+ "โจมตีโดน: %d ครั้ง  |  ใช้ Ultimate: %d ครั้ง\n\nกด [R] หรือปุ่มด้านล่างเพื่อกลับหน้าแรก" % [player.hits_landed, player.ult_count]
 	)
 
 

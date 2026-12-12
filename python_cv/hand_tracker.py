@@ -193,6 +193,8 @@ def run_tracker(args: argparse.Namespace) -> None:
 
     cap = cv2.VideoCapture(args.camera)
     if not cap.isOpened():
+        cap = cv2.VideoCapture(args.camera, cv2.CAP_DSHOW)
+    if not cap.isOpened():
         raise RuntimeError(f"ไม่สามารถเปิดกล้อง index={args.camera} ได้")
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 960)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 540)
