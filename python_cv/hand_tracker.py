@@ -2,7 +2,8 @@
 hand_tracker.py - MediaPipe 21-Joint Hand Tracker for Spell Arena Duel
 ======================================================================
 - ตรวจจับมือครบ 21 ข้อต่อ (0-20) ด้วย MediaPipe HandLandmarker (1.2.3)
-- ส่ง JSON ผ่าน UDP (สำหรับ Godot ในเครื่อง) และ/หรือ WebSocket (สำหรับแข่งบนเว็บ/Cloud)
+- ส่ง JSON ผ่าน UDP (พอร์ต 5005) + ภาพกล้อง JPEG (พอร์ต 5006) ไปยัง Godot
+- ส่ง JSON + ภาพกล้อง (Base64 JPEG) ผ่าน WebSocket ไปยัง Web Arena
 
 วิธีรันโหมดซ้อมในเครื่อง (UDP -> Godot):
     python hand_tracker.py
@@ -12,6 +13,7 @@ hand_tracker.py - MediaPipe 21-Joint Hand Tracker for Spell Arena Duel
 """
 
 import argparse
+import base64
 import json
 import os
 import queue
@@ -59,7 +61,7 @@ HAND_CONNECTIONS = [
 
 
 class WSRelaySender:
-    """ส่งข้อมูล Gesture ขึ้น WebSocket Relay ใน Background Thread (ไม่ทำให้กล้องกระตุก)"""
+    """ส่งข้อมูล Gesture + ภาพกล้องขึ้น WebSocket Relay ใน Background Thread"""
 
     def __init__(self, ws_url: str, room: str, player: str) -> None:
         self.ws_url = ws_url
@@ -174,12 +176,19 @@ def create_landmarker(model_path: str, num_hands: int = 2) -> vision.HandLandmar
     return vision.HandLandmarker.create_from_options(options)
 
 
+def encode_jpeg_bytes(frame, width: int = 426, height: int = 240, quality: int = 55) -> bytes:
+    small = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", small, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    return buf.tobytes() if ok else b""
+
+
 def run_tracker(args: argparse.Namespace) -> None:
     default_model = str(Path(__file__).resolve().parent / "models" / "hand_landmarker.task")
     landmarker = create_landmarker(args.model or default_model, num_hands=2)
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp_target = (args.host, args.port)
+    udp_video_target = (args.host, args.video_port)
     ws_sender: Optional[WSRelaySender] = WSRelaySender(args.ws, args.room, args.player) if args.ws else None
 
     cap = cv2.VideoCapture(args.camera)
@@ -191,9 +200,10 @@ def run_tracker(args: argparse.Namespace) -> None:
     show_ids = True
     prev_time = time.perf_counter()
     start_time = prev_time
+    last_video_sent = 0.0
     last_ws_sent = 0.0
 
-    print(f"[Tracker] Ready! UDP -> {args.host}:{args.port}" + (f" | WS -> {args.ws} (Room: {args.room})" if args.ws else ""))
+    print(f"[Tracker] Ready! UDP JSON -> {args.host}:{args.port} | UDP Video -> {args.host}:{args.video_port}" + (f" | WS -> {args.ws} (Room: {args.room})" if args.ws else ""))
 
     try:
         while True:
@@ -216,6 +226,12 @@ def run_tracker(args: argparse.Namespace) -> None:
                     draw_21_joints(frame, lm_list, show_ids=show_ids)
 
             gesture_info = classify_gesture(hands_data)
+
+            fps = 1.0 / max(now - prev_time, 1e-6)
+            prev_time = now
+            target_str = f"WS:{'OK' if (ws_sender and ws_sender.connected) else '...'}" if ws_sender else f"UDP:{args.port}"
+            draw_hud(frame, gesture_info, len(hands_data), fps, show_ids, target_str)
+
             payload = {
                 "hand_detected": len(hands_data) > 0,
                 "hands_count": len(hands_data),
@@ -230,14 +246,21 @@ def run_tracker(args: argparse.Namespace) -> None:
 
             sock.sendto(json.dumps(payload).encode("utf-8"), udp_target)
 
-            if ws_sender and (now - last_ws_sent) >= 0.05:  # ~20 Hz to WebSocket
-                ws_sender.send(payload)
-                last_ws_sent = now
+            # ส่งภาพกล้อง (JPEG) เข้า Godot (~15 FPS)
+            if (now - last_video_sent) >= 0.066:
+                jpg_godot = encode_jpeg_bytes(frame, width=320, height=180, quality=55)
+                if jpg_godot and len(jpg_godot) < 60000:
+                    sock.sendto(jpg_godot, udp_video_target)
+                last_video_sent = now
 
-            fps = 1.0 / max(now - prev_time, 1e-6)
-            prev_time = now
-            target_str = f"WS:{'OK' if (ws_sender and ws_sender.connected) else '...'}" if ws_sender else f"UDP:{args.port}"
-            draw_hud(frame, gesture_info, len(hands_data), fps, show_ids, target_str)
+            # ส่งขึ้น WebSocket (~15 FPS พร้อมภาพกล้องใหญ่ขึ้น 480x270)
+            if ws_sender and (now - last_ws_sent) >= 0.066:
+                jpg_ws = encode_jpeg_bytes(frame, width=480, height=270, quality=52)
+                ws_payload = dict(payload)
+                if jpg_ws:
+                    ws_payload["frame"] = base64.b64encode(jpg_ws).decode("ascii")
+                ws_sender.send(ws_payload)
+                last_ws_sent = now
 
             cv2.imshow("GDG KMUTT - 21-Joint Hand Tracker", frame)
             key = cv2.waitKey(1) & 0xFF
@@ -255,10 +278,11 @@ def run_tracker(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="MediaPipe 21-Joint Hand Tracker (UDP + WebSocket)")
+    parser = argparse.ArgumentParser(description="MediaPipe 21-Joint Hand Tracker (UDP + Video + WebSocket)")
     parser.add_argument("--camera", type=int, default=0, help="Camera index")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="UDP host")
-    parser.add_argument("--port", type=int, default=5005, help="UDP port")
+    parser.add_argument("--port", type=int, default=5005, help="UDP JSON port")
+    parser.add_argument("--video-port", type=int, default=5006, help="UDP JPEG video port")
     parser.add_argument("--ws", type=str, default="", help="WebSocket Relay URL (e.g. ws://localhost:8765)")
     parser.add_argument("--room", type=str, default="KMUTT1", help="Room code for WebSocket mode")
     parser.add_argument("--player", type=str, default="Player1", help="Player name")

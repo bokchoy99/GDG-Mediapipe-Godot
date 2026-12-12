@@ -111,6 +111,7 @@ async def handle_ws(ws: ServerConnection) -> None:
                     "move_name": data.get("move_name", ""),
                     "fingers": data.get("fingers", [0, 0, 0, 0, 0]),
                     "hand_detected": data.get("hand_detected", False),
+                    "frame": data.get("frame", ""),
                 })
                 dead = []
                 for arena_ws in room.arenas:

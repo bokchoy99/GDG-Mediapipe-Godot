@@ -178,6 +178,31 @@ offset_right = 630.0
 offset_bottom = 96.0
 text = "Fingers [T,I,M,R,P]: [0, 0, 0, 0, 0]"
 
+[node name="CameraPanel" type="Panel" parent="CanvasLayer"]
+offset_left = 948.0
+offset_top = 524.0
+offset_right = 1248.0
+offset_bottom = 700.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="CameraPreview" type="TextureRect" parent="CanvasLayer/CameraPanel"]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 294.0
+offset_bottom = 170.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlaceholderLabel" type="Label" parent="CanvasLayer/CameraPanel"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 68.0
+offset_right = 288.0
+offset_bottom = 108.0
+text = "รอกล้องจาก Python..."
+horizontal_alignment = 1
+
 [node name="BannerLabel" type="Label" parent="CanvasLayer"]
 visible = false
 offset_left = 140.0

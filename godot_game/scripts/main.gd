@@ -17,6 +17,8 @@ extends Node2D
 @onready var gesture_status_label: Label = $CanvasLayer/GestureHUD/StatusLabel
 @onready var gesture_move_label: Label = $CanvasLayer/GestureHUD/MoveLabel
 @onready var gesture_fingers_label: Label = $CanvasLayer/GestureHUD/FingersLabel
+@onready var camera_preview: TextureRect = $CanvasLayer/CameraPanel/CameraPreview
+@onready var camera_placeholder: Label = $CanvasLayer/CameraPanel/PlaceholderLabel
 
 @onready var banner_label: Label = $CanvasLayer/BannerLabel
 @onready var game_over_panel: Panel = $CanvasLayer/GameOverPanel
@@ -61,6 +63,7 @@ func _ready() -> void:
 	bot.move_banner.connect(_on_move_banner)
 
 	udp_receiver.gesture_received.connect(_on_udp_gesture)
+	udp_receiver.video_frame_received.connect(_on_video_frame)
 	rematch_button.pressed.connect(_start_match)
 	diff_button.pressed.connect(_cycle_difficulty)
 
@@ -148,6 +151,11 @@ func _handle_keyboard_input() -> void:
 		player.perform_action("DODGE", "Dodge")
 	elif Input.is_key_pressed(KEY_SPACE):
 		player.perform_action("ULTIMATE", "Ultimate", "METEOR")
+
+
+func _on_video_frame(tex: ImageTexture) -> void:
+	camera_preview.texture = tex
+	camera_placeholder.visible = false
 
 
 func _on_udp_gesture(data: Dictionary) -> void:

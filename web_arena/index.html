@@ -31,13 +31,38 @@
     }
     .badge.ok { background: #064e3b; border-color: #10b981; color: #6ee7b7; }
     .arena-wrap {
-      width: 100%; max-width: 1120px; position: relative;
+      width: 100%; max-width: 1200px; position: relative;
       border-radius: 14px; overflow: hidden; border: 2px solid #2a3a60;
       box-shadow: 0 20px 50px rgba(0,0,0,0.55);
     }
     canvas { width: 100%; height: auto; display: block; background: #0d1322; }
+    .cams-grid {
+      width: 100%; max-width: 1200px; margin-top: 12px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    }
+    .cam-card {
+      background: #12192b; border: 2px solid #2a3a60; border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .cam-card.p1 { border-color: rgba(56, 189, 248, 0.7); }
+    .cam-card.p2 { border-color: rgba(248, 113, 113, 0.7); }
+    .cam-header {
+      padding: 8px 14px; display: flex; justify-content: space-between; align-items: center;
+      background: #0e1424; font-weight: 700; font-size: 16px;
+    }
+    .cam-card.p1 .cam-header { color: #38bdf8; }
+    .cam-card.p2 .cam-header { color: #f87171; }
+    .cam-move {
+      background: #1e293b; color: #fde047; padding: 3px 10px; border-radius: 999px; font-size: 14px;
+    }
+    .cam-view {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #070b14;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .cam-view img { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .cam-placeholder { color: #64748b; font-size: 16px; text-align: center; padding: 16px; }
     .hint {
-      max-width: 1120px; width: 100%; margin-top: 10px; font-size: 13px; color: #94a3b8;
+      max-width: 1200px; width: 100%; margin-top: 10px; font-size: 13px; color: #94a3b8;
       display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
     }
   </style>
@@ -66,6 +91,29 @@
     <canvas id="arena" width="1280" height="720"></canvas>
   </div>
 
+  <div class="cams-grid">
+    <div class="cam-card p1">
+      <div class="cam-header">
+        <span id="camP1Title">กล้องผู้เล่น 1 (P1)</span>
+        <span id="camP1Move" class="cam-move">รอท่ามือ...</span>
+      </div>
+      <div class="cam-view">
+        <img id="camP1Img" alt="กล้องผู้เล่น 1" />
+        <div id="camP1Wait" class="cam-placeholder">รอกล้องผู้เล่น 1 เชื่อมต่อ...</div>
+      </div>
+    </div>
+    <div class="cam-card p2">
+      <div class="cam-header">
+        <span id="camP2Title">กล้องผู้เล่น 2 (P2)</span>
+        <span id="camP2Move" class="cam-move">รอท่ามือ...</span>
+      </div>
+      <div class="cam-view">
+        <img id="camP2Img" alt="กล้องผู้เล่น 2" />
+        <div id="camP2Wait" class="cam-placeholder">รอกล้องผู้เล่น 2 เชื่อมต่อ...</div>
+      </div>
+    </div>
+  </div>
+
   <div class="hint">
     <div>4 ท่า: <b>Attack</b> (กำหมัด) | <b>เกราะ</b> (แบมือ) | <b>Dodge</b> (2 นิ้ว) | <b>Ultimate</b> (ท่าร็อก / ไลก์ / จีบนิ้ว / พนมมือ)</div>
     <div>ทดสอบคีย์บอร์ด — P1: <b>J/K/L/Space</b> | P2: <b>1/2/3/Enter</b> | <b>R</b>: เริ่มใหม่</div>
@@ -81,6 +129,14 @@ const joinBtn = document.getElementById("joinBtn");
 const connBadge = document.getElementById("connBadge");
 const modeSelect = document.getElementById("modeSelect");
 const rematchBtn = document.getElementById("rematchBtn");
+const camP1Title = document.getElementById("camP1Title");
+const camP1Move = document.getElementById("camP1Move");
+const camP1Img = document.getElementById("camP1Img");
+const camP1Wait = document.getElementById("camP1Wait");
+const camP2Title = document.getElementById("camP2Title");
+const camP2Move = document.getElementById("camP2Move");
+const camP2Img = document.getElementById("camP2Img");
+const camP2Wait = document.getElementById("camP2Wait");
 
 // URL params support: ?room=KMUTT1&ws=ws://...
 const params = new URLSearchParams(location.search);
@@ -215,8 +271,12 @@ function connectWS() {
     const msg = JSON.parse(ev.data);
     if (msg.type === "room_state") {
       p1.name = msg.p1 || "ผู้เล่น 1 (รอกล้อง)";
+      camP1Title.textContent = `กล้อง P1: ${p1.name}`;
+      if (!msg.p1) { camP1Img.style.display = "none"; camP1Wait.style.display = "block"; }
       if (modeSelect.value === "PVP") {
         p2.name = msg.p2 || "ผู้เล่น 2 (รอกล้อง)";
+        camP2Title.textContent = `กล้อง P2: ${p2.name}`;
+        if (!msg.p2) { camP2Img.style.display = "none"; camP2Wait.style.display = "block"; }
       }
     } else if (msg.type === "gesture") {
       const target = msg.slot === 1 ? p1 : (modeSelect.value === "PVP" ? p2 : null);
@@ -224,6 +284,25 @@ function connectWS() {
       target.name = msg.player || target.name;
       target.fingers = msg.fingers || [0,0,0,0,0];
       target.currentMove = MOVE_LABEL[msg.action] || msg.action;
+
+      if (msg.slot === 1) {
+        camP1Title.textContent = `กล้อง P1: ${target.name}`;
+        camP1Move.textContent = target.currentMove;
+        if (msg.frame) {
+          camP1Img.src = "data:image/jpeg;base64," + msg.frame;
+          camP1Img.style.display = "block";
+          camP1Wait.style.display = "none";
+        }
+      } else {
+        camP2Title.textContent = `กล้อง P2: ${target.name}`;
+        camP2Move.textContent = target.currentMove;
+        if (msg.frame) {
+          camP2Img.src = "data:image/jpeg;base64," + msg.frame;
+          camP2Img.style.display = "block";
+          camP2Wait.style.display = "none";
+        }
+      }
+
       if (["ATTACK", "SHIELD", "DODGE", "ULTIMATE"].includes(msg.action)) {
         if (msg.action !== target.lastAction || msg.action === "ATTACK") {
           performAction(target, msg.action);
