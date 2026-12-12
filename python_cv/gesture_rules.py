@@ -1,21 +1,20 @@
 """
-gesture_rules.py - MediaPipe 21-Joint Gesture Rules for Spell Arena Duel
-=======================================================================
-มี 4 ท่าหลักสำหรับเกม:
-  1. Attack   (กำหมัด)
-  2. เกราะ     (แบมือ 5 นิ้ว)
-  3. Dodge    (ชู 2 นิ้ว)
-  4. Ultimate (ท่าพิเศษ — น้องๆ ออกแบบท่าแปลกๆ เองในส่วน # TODO ได้เลย!)
-
-Landmark Index Reference (21 Joints):
-  0      : WRIST (ข้อมือ)
-  1 - 4  : THUMB (4 = ปลายนิ้วโป้ง)
-  5 - 8  : INDEX (8 = ปลายนิ้วชี้)
-  9 - 12 : MIDDLE (12 = ปลายนิ้วกลาง)
- 13 - 16 : RING (16 = ปลายนิ้วนาง)
- 17 - 20 : PINKY (20 = ปลายนิ้วก้อย)
+gesture_rules.py - MediaPipe 21-Joint Gesture Rules (Workshop File)
+====================================================================
+ตั้งค่าตัวตนและห้องเล่นตรงนี้ (ไม่ต้องพิมพ์คำสั่งยาวๆ ใน Terminal!):
 """
 
+# =============================================================================
+# 1. ตั้งค่าผู้เล่นและห้อง (สำหรับโหมดแข่งออนไลน์ Web Arena)
+# =============================================================================
+PLAYER_NAME = "Cat"              # ชื่อที่โชว์ในเกม
+PLAYER_ID = "CAT01"              # รหัสประจำตัว (เอาไว้เช็กบนหน้าเว็บว่าเป็นกล้องของเรา)
+ROOM_CODE = "KMUTT1"             # เลขห้องที่ต้องการเข้า
+SERVER_URL = ""                  # เว้น "" = ซ้อมกับบอทในเครื่อง | ออนไลน์ใส่เช่น "ws://localhost:8765"
+
+# =============================================================================
+# 2. Pre-written Infrastructure (ฟังก์ชันช่วยคำนวณ — ไม่ต้องแก้ส่วนนี้)
+# =============================================================================
 import math
 from typing import Dict, List, Any
 
@@ -29,16 +28,14 @@ def get_distance(landmarks: List[Any], id_a: int, id_b: int) -> float:
 
 def get_finger_states(landmarks: List[Any]) -> List[int]:
     """
-    ตรวจจับสถานะนิ้วทั้ง 5 นิ้ว: [Thumb, Index, Middle, Ring, Pinky]
+    ตรวจจับสถานะนิ้วทั้ง 5 นิ้ว: [โป้ง, ชี้, กลาง, นาง, ก้อย]
     คืนค่าเป็น List ของ 0 (งอ) หรือ 1 (กาง)
     """
     states = [0, 0, 0, 0, 0]
 
-    # นิ้วโป้ง: เทียบระยะปลายนิ้วโป้ง(4) กับข้อ(3) ไปยังโคนนิ้วก้อย(17)
     if get_distance(landmarks, 4, 17) > get_distance(landmarks, 3, 17) * 1.15:
         states[0] = 1
 
-    # นิ้วชี้, กลาง, นาง, ก้อย: เทียบระยะปลายนิ้ว(TIP) กับข้อกลาง(PIP) ไปยังข้อมือ(0)
     finger_pairs = [
         (1, 8, 6),   # Index
         (2, 12, 10), # Middle
@@ -52,6 +49,9 @@ def get_finger_states(landmarks: List[Any]) -> List[int]:
     return states
 
 
+# =============================================================================
+# 3. Hands-on Challenge (#TODO): ออกแบบเงื่อนไขท่ามือของตัวเอง!
+# =============================================================================
 def classify_gesture(hands_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     แปลงข้อมูล 21 Joints เป็น 4 ท่าหลัก: Attack, เกราะ, Dodge, Ultimate
@@ -71,7 +71,7 @@ def classify_gesture(hands_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     wrist = {"x": round(lm[0].x, 3), "y": round(lm[0].y, 3)}
 
     # -------------------------------------------------------------------------
-    # TODO: ท่า Ultimate (น้องๆ ออกแบบท่าแปลกๆ ฮาๆ ตรงนี้ได้เลย!)
+    # #TODO Challenge: ท่า Ultimate (น้องๆ ออกแบบท่าแปลกๆ ฮาๆ ตรงนี้ได้เลย!)
     # -------------------------------------------------------------------------
     # ตัวอย่าง: ประกบ 2 มือ (พนมมือ) -> Ultimate
     if len(hands_data) >= 2:
@@ -87,7 +87,7 @@ def classify_gesture(hands_data: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "wrist": wrist,
             }
 
-    # ตัวอย่าง: ท่าร็อก (ชูนิ้วชี้+ก้อย), กดไลก์ (ชูนิ้วโป้ง), หรือจีบนิ้ว (โป้งชี้แตะกัน) -> Ultimate
+    # ตัวอย่าง: ท่าร็อก (ชูนิ้วชี้+ก้อย), กดไลก์ (ชูนิ้วโป้ง), หรือจีบนิ้ว (โป้งชี้แตะกัน)
     pinch_dist = get_distance(lm, 4, 8)
     is_rock = fingers in ([0, 1, 0, 0, 1], [1, 1, 0, 0, 1])
     is_thumbs_up = fingers == [1, 0, 0, 0, 0]
@@ -104,7 +104,6 @@ def classify_gesture(hands_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     # -------------------------------------------------------------------------
     # ท่าพื้นฐาน 3 ท่า: Attack / เกราะ / Dodge
     # -------------------------------------------------------------------------
-    # 1. กำหมัด -> Attack
     if fingers == [0, 0, 0, 0, 0]:
         return {
             "action": "ATTACK",
@@ -114,7 +113,6 @@ def classify_gesture(hands_data: List[Dict[str, Any]]) -> Dict[str, Any]:
             "wrist": wrist,
         }
 
-    # 2. แบมือ 4-5 นิ้ว -> เกราะ (Shield)
     if fingers in ([1, 1, 1, 1, 1], [0, 1, 1, 1, 1]):
         return {
             "action": "SHIELD",
@@ -124,7 +122,6 @@ def classify_gesture(hands_data: List[Dict[str, Any]]) -> Dict[str, Any]:
             "wrist": wrist,
         }
 
-    # 3. ชู 2 นิ้ว -> Dodge
     if fingers == [0, 1, 1, 0, 0]:
         return {
             "action": "DODGE",

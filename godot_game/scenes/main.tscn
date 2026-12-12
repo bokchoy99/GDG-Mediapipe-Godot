@@ -97,17 +97,17 @@ show_percentage = false
 [node name="CenterPanel" type="Panel" parent="CanvasLayer/TopHUD"]
 layout_mode = 0
 offset_left = 540.0
-offset_top = 18.0
+offset_top = 16.0
 offset_right = 740.0
-offset_bottom = 116.0
+offset_bottom = 144.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="TimerLabel" type="Label" parent="CanvasLayer/TopHUD/CenterPanel"]
 layout_mode = 0
 offset_left = 10.0
-offset_top = 8.0
+offset_top = 6.0
 offset_right = 190.0
-offset_bottom = 54.0
+offset_bottom = 50.0
 theme_override_font_sizes/font_size = 32
 text = "60"
 horizontal_alignment = 1
@@ -115,10 +115,18 @@ horizontal_alignment = 1
 [node name="DiffButton" type="Button" parent="CanvasLayer/TopHUD/CenterPanel"]
 layout_mode = 0
 offset_left = 30.0
-offset_top = 58.0
+offset_top = 54.0
 offset_right = 170.0
-offset_bottom = 88.0
+offset_bottom = 84.0
 text = "บอท: ปกติ"
+
+[node name="PauseButton" type="Button" parent="CanvasLayer/TopHUD/CenterPanel"]
+layout_mode = 0
+offset_left = 30.0
+offset_top = 90.0
+offset_right = 170.0
+offset_bottom = 118.0
+text = "หยุด (P)"
 
 [node name="P2Panel" type="Panel" parent="CanvasLayer/TopHUD"]
 layout_mode = 0
@@ -265,6 +273,43 @@ offset_right = 660.0
 offset_bottom = 466.0
 theme_override_font_sizes/font_size = 24
 text = "เริ่มต่อสู้! (กด Space)"
+
+[node name="PausePanel" type="Panel" parent="CanvasLayer"]
+visible = false
+offset_left = 440.0
+offset_top = 200.0
+offset_right = 840.0
+offset_bottom = 480.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/PausePanel"]
+layout_mode = 0
+offset_left = 30.0
+offset_top = 24.0
+offset_right = 370.0
+offset_bottom = 256.0
+theme_override_constants/separation = 14
+
+[node name="PauseTitle" type="Label" parent="CanvasLayer/PausePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "หยุดเกมชั่วคราว"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="CanvasLayer/PausePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "เล่นต่อ (P)"
+
+[node name="RestartButton" type="Button" parent="CanvasLayer/PausePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "เริ่มรอบใหม่"
+
+[node name="HomeButton" type="Button" parent="CanvasLayer/PausePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "กลับหน้าสอน 4 ท่า"
 
 [node name="GameOverPanel" type="Panel" parent="CanvasLayer"]
 visible = false

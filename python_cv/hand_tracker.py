@@ -28,6 +28,7 @@ import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
+import gesture_rules
 from gesture_rules import classify_gesture
 
 JOINT_COLORS = {
@@ -63,10 +64,11 @@ HAND_CONNECTIONS = [
 class WSRelaySender:
     """ส่งข้อมูล Gesture + ภาพกล้องขึ้น WebSocket Relay ใน Background Thread"""
 
-    def __init__(self, ws_url: str, room: str, player: str) -> None:
+    def __init__(self, ws_url: str, room: str, player: str, player_id: str) -> None:
         self.ws_url = ws_url
         self.room = room
         self.player = player
+        self.player_id = player_id
         self.q: queue.Queue = queue.Queue(maxsize=2)
         self.stop_event = threading.Event()
         self.connected = False
@@ -100,6 +102,7 @@ class WSRelaySender:
                         "role": "controller",
                         "room": self.room,
                         "player": self.player,
+                        "player_id": self.player_id,
                     }
                     ws.send(json.dumps(join_msg))
                     print(f"[WS] Connected to {self.ws_url} (Room: {self.room}, Player: {self.player})")
@@ -183,13 +186,18 @@ def encode_jpeg_bytes(frame, width: int = 426, height: int = 240, quality: int =
 
 
 def run_tracker(args: argparse.Namespace) -> None:
+    ws_url = args.ws or getattr(gesture_rules, "SERVER_URL", "")
+    room_code = args.room or getattr(gesture_rules, "ROOM_CODE", "KMUTT1")
+    player_name = args.player or getattr(gesture_rules, "PLAYER_NAME", "Player1")
+    player_id = args.player_id or getattr(gesture_rules, "PLAYER_ID", "P01")
+
     default_model = str(Path(__file__).resolve().parent / "models" / "hand_landmarker.task")
     landmarker = create_landmarker(args.model or default_model, num_hands=2)
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp_target = (args.host, args.port)
     udp_video_target = (args.host, args.video_port)
-    ws_sender: Optional[WSRelaySender] = WSRelaySender(args.ws, args.room, args.player) if args.ws else None
+    ws_sender: Optional[WSRelaySender] = WSRelaySender(ws_url, room_code, player_name, player_id) if ws_url else None
 
     cap = cv2.VideoCapture(args.camera)
     if not cap.isOpened():
@@ -205,7 +213,7 @@ def run_tracker(args: argparse.Namespace) -> None:
     last_video_sent = 0.0
     last_ws_sent = 0.0
 
-    print(f"[Tracker] Ready! UDP JSON -> {args.host}:{args.port} | UDP Video -> {args.host}:{args.video_port}" + (f" | WS -> {args.ws} (Room: {args.room})" if args.ws else ""))
+    print(f"[Tracker] Ready! Player: {player_name} ({player_id}) | UDP -> {args.host}:{args.port}" + (f" | WS -> {ws_url} (Room: {room_code})" if ws_url else ""))
 
     try:
         while True:
@@ -237,8 +245,9 @@ def run_tracker(args: argparse.Namespace) -> None:
             payload = {
                 "hand_detected": len(hands_data) > 0,
                 "hands_count": len(hands_data),
-                "player": args.player,
-                "room": args.room,
+                "player": player_name,
+                "player_id": player_id,
+                "room": room_code,
                 "action": gesture_info["action"],
                 "move_name": gesture_info["move_name"],
                 "spell_type": gesture_info["spell_type"],
@@ -289,8 +298,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=5005, help="UDP JSON port")
     parser.add_argument("--video-port", type=int, default=5006, help="UDP JPEG video port")
     parser.add_argument("--ws", type=str, default="", help="WebSocket Relay URL (e.g. ws://localhost:8765)")
-    parser.add_argument("--room", type=str, default="KMUTT1", help="Room code for WebSocket mode")
-    parser.add_argument("--player", type=str, default="Player1", help="Player name")
+    parser.add_argument("--room", type=str, default="", help="Room code for WebSocket mode")
+    parser.add_argument("--player", type=str, default="", help="Player name")
+    parser.add_argument("--player-id", type=str, default="", help="Unique Player ID")
     parser.add_argument("--model", type=str, default="", help="Path to hand_landmarker.task")
     args = parser.parse_args()
     run_tracker(args)

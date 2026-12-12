@@ -15,6 +15,7 @@ extends Node2D
 @onready var p2_ult_label: Label = $CanvasLayer/TopHUD/P2Panel/P2UltLabel
 @onready var timer_label: Label = $CanvasLayer/TopHUD/CenterPanel/TimerLabel
 @onready var diff_button: Button = $CanvasLayer/TopHUD/CenterPanel/DiffButton
+@onready var pause_button: Button = $CanvasLayer/TopHUD/CenterPanel/PauseButton
 
 @onready var gesture_status_label: Label = $CanvasLayer/GestureHUD/StatusLabel
 @onready var gesture_move_label: Label = $CanvasLayer/GestureHUD/MoveLabel
@@ -25,6 +26,10 @@ extends Node2D
 @onready var banner_label: Label = $CanvasLayer/BannerLabel
 @onready var start_panel: Panel = $CanvasLayer/StartPanel
 @onready var start_button: Button = $CanvasLayer/StartPanel/StartButton
+@onready var pause_panel: Panel = $CanvasLayer/PausePanel
+@onready var resume_button: Button = $CanvasLayer/PausePanel/VBox/ResumeButton
+@onready var restart_button: Button = $CanvasLayer/PausePanel/VBox/RestartButton
+@onready var home_button: Button = $CanvasLayer/PausePanel/VBox/HomeButton
 @onready var game_over_panel: Panel = $CanvasLayer/GameOverPanel
 @onready var winner_label: Label = $CanvasLayer/GameOverPanel/VBox/WinnerLabel
 @onready var stats_label: Label = $CanvasLayer/GameOverPanel/VBox/StatsLabel
@@ -33,6 +38,8 @@ extends Node2D
 const MATCH_DURATION: float = 60.0
 var time_left: float = MATCH_DURATION
 var match_running: bool = true
+var is_paused: bool = false
+var _pause_key_lock: bool = false
 
 var projectiles: Array[SpellProjectile] = []
 var floating_texts: Array[Dictionary] = []
@@ -76,6 +83,10 @@ func _ready() -> void:
 	udp_receiver.video_frame_received.connect(_on_video_frame)
 	rematch_button.pressed.connect(_show_start_guide)
 	start_button.pressed.connect(_on_start_pressed)
+	pause_button.pressed.connect(_toggle_pause)
+	resume_button.pressed.connect(_toggle_pause)
+	restart_button.pressed.connect(_on_restart_pressed)
+	home_button.pressed.connect(_show_start_guide)
 	diff_button.pressed.connect(_cycle_difficulty)
 
 	bot_ai.setup(bot, player)
@@ -95,12 +106,28 @@ func _style_bar(bar: ProgressBar, fill_col: Color, bg_col: Color) -> void:
 
 func _show_start_guide() -> void:
 	match_running = false
+	is_paused = false
 	start_panel.visible = true
+	pause_panel.visible = false
 	game_over_panel.visible = false
 
 
 func _on_start_pressed() -> void:
 	start_panel.visible = false
+	pause_panel.visible = false
+	_start_match()
+
+
+func _toggle_pause() -> void:
+	if not match_running:
+		return
+	is_paused = not is_paused
+	pause_panel.visible = is_paused
+
+
+func _on_restart_pressed() -> void:
+	is_paused = false
+	pause_panel.visible = false
 	_start_match()
 
 
@@ -113,6 +140,8 @@ func _start_match() -> void:
 
 	time_left = MATCH_DURATION
 	match_running = true
+	is_paused = false
+	pause_panel.visible = false
 	banner_timer = 0.0
 	banner_label.visible = false
 	game_over_panel.visible = false
@@ -159,6 +188,14 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 
+	var pause_key := Input.is_key_pressed(KEY_P) or Input.is_key_pressed(KEY_ESCAPE)
+	if pause_key and not _pause_key_lock:
+		_toggle_pause()
+	_pause_key_lock = pause_key
+
+	if is_paused:
+		return
+
 	# Match Timer
 	time_left = maxf(0.0, time_left - delta)
 	_update_timer_ui()
@@ -194,7 +231,7 @@ func _on_video_frame(tex: ImageTexture) -> void:
 
 
 func _on_udp_gesture(data: Dictionary) -> void:
-	if not match_running:
+	if not match_running or is_paused:
 		return
 	var action: String = str(data.get("action", "IDLE"))
 	var move_name: String = str(data.get("move_name", ""))

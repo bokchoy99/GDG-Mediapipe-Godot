@@ -41,13 +41,15 @@ def get_room(room_id: str) -> RoomState:
 
 async def broadcast_room_state(room_id: str) -> None:
     room = get_room(room_id)
-    p1_name = room.slots[1]["player"] if 1 in room.slots else None
-    p2_name = room.slots[2]["player"] if 2 in room.slots else None
+    p1 = room.slots.get(1)
+    p2 = room.slots.get(2)
     msg = json.dumps({
         "type": "room_state",
         "room": room_id,
-        "p1": p1_name,
-        "p2": p2_name,
+        "p1": p1["player"] if p1 else None,
+        "p1_id": p1.get("player_id", "") if p1 else "",
+        "p2": p2["player"] if p2 else None,
+        "p2_id": p2.get("player_id", "") if p2 else "",
     })
     dead = []
     for ws in room.arenas:
@@ -83,30 +85,39 @@ async def handle_ws(ws: ServerConnection) -> None:
                     await broadcast_room_state(joined_room)
                 elif role == "controller":
                     player_name = str(data.get("player", "ผู้เล่น")).strip() or "ผู้เล่น"
-                    if 1 not in room.slots:
+                    player_id = str(data.get("player_id", "")).strip().upper()
+
+                    # ถ้า PlayerID เดิม reconnect ให้ใช้ slot เดิม
+                    if player_id and 1 in room.slots and room.slots[1].get("player_id") == player_id:
+                        assigned_slot = 1
+                    elif player_id and 2 in room.slots and room.slots[2].get("player_id") == player_id:
+                        assigned_slot = 2
+                    elif 1 not in room.slots:
                         assigned_slot = 1
                     elif 2 not in room.slots:
                         assigned_slot = 2
                     else:
-                        # ถ้าเต็ม 2 คนแล้ว แทนที่ช่องที่ 2
                         assigned_slot = 2
 
-                    room.slots[assigned_slot] = {"ws": ws, "player": player_name}
+                    room.slots[assigned_slot] = {"ws": ws, "player": player_name, "player_id": player_id}
                     await ws.send(json.dumps({
                         "type": "assigned",
                         "room": joined_room,
                         "slot": assigned_slot,
                         "player": player_name,
+                        "player_id": player_id,
                     }))
-                    print(f"[Relay] Room {joined_room}: P{assigned_slot} ({player_name}) connected")
+                    print(f"[Relay] Room {joined_room}: P{assigned_slot} ({player_name} / {player_id}) connected")
                     await broadcast_room_state(joined_room)
 
             elif msg_type == "gesture" and role == "controller" and joined_room:
                 room = get_room(joined_room)
+                slot_info = room.slots.get(assigned_slot, {})
                 out_msg = json.dumps({
                     "type": "gesture",
                     "slot": assigned_slot,
-                    "player": room.slots.get(assigned_slot, {}).get("player", f"P{assigned_slot}"),
+                    "player": slot_info.get("player", f"P{assigned_slot}"),
+                    "player_id": slot_info.get("player_id", ""),
                     "action": data.get("action", "IDLE"),
                     "move_name": data.get("move_name", ""),
                     "fingers": data.get("fingers", [0, 0, 0, 0, 0]),
