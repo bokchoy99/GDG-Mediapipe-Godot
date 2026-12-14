@@ -5,10 +5,15 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Godot
+# Godot Engine Binaries & Cache
+Godot/*.exe
 .godot/
+**/.godot/
 *.import
 export_presets.cfg
+
+# Internal Proposal Docs
+GDG KMUTT Academic Event Proposal_GameDev+MediaPipe.pdf
 
 # OS
 .DS_Store

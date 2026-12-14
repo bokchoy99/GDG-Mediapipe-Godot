@@ -1,0 +1,415 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/udp_receiver.gd" id="2_udp"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="3_player"]
+[ext_resource type="Script" path="res://scripts/boss.gd" id="4_boss"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_player"]
+radius = 22.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_boss"]
+radius = 30.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(1, 1, 1, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.682353, 0.796078, 0.980392, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cam_bg"]
+bg_color = Color(0.909804, 0.941176, 0.996078, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.258824, 0.521569, 0.956863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.909804, 0.941176, 0.996078, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.203922, 0.658824, 0.32549, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mana_fill"]
+bg_color = Color(0.258824, 0.521569, 0.956863, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_fill"]
+bg_color = Color(0.917647, 0.262745, 0.207843, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_overlay"]
+bg_color = Color(1, 1, 1, 0.97)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.258824, 0.521569, 0.956863, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 28.0
+content_margin_top = 22.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
+bg_color = Color(0.101961, 0.45098, 0.909804, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_small"]
+bg_color = Color(0.909804, 0.941176, 0.996078, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.682353, 0.796078, 0.980392, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_preview_box"]
+bg_color = Color(0.909804, 0.941176, 0.996078, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="UDPReceiver" type="Node" parent="."]
+script = ExtResource("2_udp")
+
+[node name="ArenaCamera" type="Camera2D" parent="."]
+position = Vector2(800, 450)
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(280, 495)
+script = ExtResource("3_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
+shape = SubResource("CircleShape2D_player")
+
+[node name="AttackCooldown" type="Timer" parent="Player"]
+wait_time = 0.35
+one_shot = true
+
+[node name="DodgeCooldown" type="Timer" parent="Player"]
+wait_time = 0.8
+one_shot = true
+
+[node name="IFrameDuration" type="Timer" parent="Player"]
+wait_time = 0.45
+one_shot = true
+
+[node name="Boss" type="CharacterBody2D" parent="."]
+position = Vector2(940, 495)
+script = ExtResource("4_boss")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Boss"]
+shape = SubResource("CircleShape2D_boss")
+
+[node name="ShootTimer" type="Timer" parent="Boss"]
+wait_time = 1.65
+autostart = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="HBoxContainer" parent="HUD"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 24.0
+offset_top = 12.0
+offset_right = -24.0
+offset_bottom = 104.0
+grow_horizontal = 2
+theme_override_constants/separation = 16
+
+[node name="PlayerCard" type="PanelContainer" parent="HUD/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/TopBar/PlayerCard"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PlayerLabel" type="Label" parent="HUD/TopBar/PlayerCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12549, 0.129412, 0.141176, 1)
+theme_override_font_sizes/font_size = 15
+text = "PLAYER WIZARD (50% LEFT ZONE)"
+
+[node name="HPBar" type="ProgressBar" parent="HUD/TopBar/PlayerCard/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+value = 100.0
+show_percentage = false
+
+[node name="ManaBar" type="ProgressBar" parent="HUD/TopBar/PlayerCard/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_mana_fill")
+value = 60.0
+show_percentage = false
+
+[node name="CenterCard" type="PanelContainer" parent="HUD/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/TopBar/CenterCard"]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="GestureLabel" type="Label" parent="HUD/TopBar/CenterCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.101961, 0.45098, 0.909804, 1)
+theme_override_font_sizes/font_size = 16
+text = "IDLE  |  Ready / พร้อม"
+horizontal_alignment = 1
+
+[node name="UDPStatus" type="Label" parent="HUD/TopBar/CenterCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.372549, 0.388235, 0.407843, 1)
+theme_override_font_sizes/font_size = 11
+text = "MediaPipe UDP: WAITING (WASD + J/K/L/U)"
+horizontal_alignment = 1
+
+[node name="ControlsRow" type="HBoxContainer" parent="HUD/TopBar/CenterCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="PauseButton" type="Button" parent="HUD/TopBar/CenterCard/VBox/ControlsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.101961, 0.45098, 0.909804, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_small")
+text = "⏸ Pause"
+
+[node name="RestartTopButton" type="Button" parent="HUD/TopBar/CenterCard/VBox/ControlsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.101961, 0.45098, 0.909804, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_small")
+text = "↻ Restart"
+
+[node name="BossCard" type="PanelContainer" parent="HUD/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/TopBar/BossCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BossLabel" type="Label" parent="HUD/TopBar/BossCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12549, 0.129412, 0.141176, 1)
+theme_override_font_sizes/font_size = 15
+text = "ARENA BOSS (50% RIGHT ZONE)"
+horizontal_alignment = 2
+
+[node name="BossHPBar" type="ProgressBar" parent="HUD/TopBar/BossCard/VBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_fill")
+max_value = 200.0
+value = 200.0
+show_percentage = false
+
+[node name="RightCameraPanel" type="PanelContainer" parent="HUD"]
+offset_left = 1182.0
+offset_top = 118.0
+offset_right = 1576.0
+offset_bottom = 876.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/RightCameraPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CamHeader" type="Label" parent="HUD/RightCameraPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.101961, 0.45098, 0.909804, 1)
+theme_override_font_sizes/font_size = 16
+text = "MEDIAPIPE LIVE (ซ้าย:เดิน | ขวา:4 ท่า)"
+horizontal_alignment = 1
+
+[node name="CameraFrame" type="PanelContainer" parent="HUD/RightCameraPanel/VBox"]
+custom_minimum_size = Vector2(362, 208)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_cam_bg")
+
+[node name="CameraTexture" type="TextureRect" parent="HUD/RightCameraPanel/VBox/CameraFrame"]
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CameraPlaceholder" type="Label" parent="HUD/RightCameraPanel/VBox/CameraFrame"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.372549, 0.388235, 0.407843, 1)
+theme_override_font_sizes/font_size = 13
+text = "รอภาพจาก hand_tracker.py
+(UDP Video Port 5006)"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ZoneStatusLabel" type="Label" parent="HUD/RightCameraPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.101961, 0.45098, 0.909804, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_preview_box")
+text = "Zone: CENTER   |   Pose: Ready / พร้อม"
+horizontal_alignment = 1
+
+[node name="QuickGuideTitle" type="Label" parent="HUD/RightCameraPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12549, 0.129412, 0.141176, 1)
+theme_override_font_sizes/font_size = 15
+text = "คู่มือท่ามือ (Pose Reference)"
+
+[node name="QuickGuideText" type="Label" parent="HUD/RightCameraPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.235294, 0.25098, 0.262745, 1)
+theme_override_font_sizes/font_size = 14
+text = "[ฝั่งซ้ายจอ : มือซ้าย บังคับทิศ 4 โซน]
+• บน = UP (ขึ้น)   • ล่าง = DOWN (ลง)
+• ซ้าย = LEFT      • ขวา = RIGHT
+• กลางฝั่งซ้าย = STOP (หยุด)
+
+[ฝั่งขวาจอ : มือขวา ออกท่า 4 ท่า]
+1. Fist / กำหมัด = Attack (โจมตี)
+2. Open Palm / แบมือ = Shield & Parry
+3. 2 Fingers / ชู 2 นิ้ว = Dodge (หลบ)
+4. Rock / ท่าร็อก = Ultimate (35 Mana)"
+autowrap_mode = 2
+
+[node name="StartOverlay" type="PanelContainer" parent="HUD"]
+offset_left = 274.0
+offset_top = 240.0
+offset_right = 914.0
+offset_bottom = 700.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_overlay")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/StartOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="HUD/StartOverlay/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.101961, 0.45098, 0.909804, 1)
+theme_override_font_sizes/font_size = 24
+text = "SPELL ARENA DUEL — ทดสอบท่าก่อนเริ่ม"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="HUD/StartOverlay/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.372549, 0.388235, 0.407843, 1)
+theme_override_font_sizes/font_size = 13
+text = "แบ่งกล้อง 2 ฝั่ง: มือซ้ายบังคับทิศทาง | มือขวาออกท่า 4 ท่า (ดูกล้องสดทางขวา)"
+horizontal_alignment = 1
+
+[node name="GestureGuide" type="Label" parent="HUD/StartOverlay/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12549, 0.129412, 0.141176, 1)
+theme_override_font_sizes/font_size = 15
+text = "• มือซ้าย (ฝั่งซ้ายจอ) : ขยับเข้าโซน UP / DOWN / LEFT / RIGHT (กลาง = หยุด)
+• มือขวา (ฝั่งขวาจอ — 4 ท่า) :
+   1. Fist / กำหมัด (J)  ->  Attack (ยิงโจมตี)
+   2. Open Palm / แบมือ (K)  ->  Shield & Parry (0.3s แรกสะท้อนกระสุน!)
+   3. 2 Fingers / ชู 2 นิ้ว (L)  ->  Dodge (พุ่งหลบอมตะ)
+   4. Rock / ท่าร็อก (U)  ->  Ultimate (ท่าไม้ตาย Meteor, 35 Mana)"
+
+[node name="LivePreviewLabel" type="Label" parent="HUD/StartOverlay/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.101961, 0.45098, 0.909804, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_preview_box")
+text = "Live Camera: [CENTER]  IDLE  |  Waiting / รอสัญญาณกล้อง..."
+horizontal_alignment = 1
+
+[node name="StartButton" type="Button" parent="HUD/StartOverlay/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+text = "Start Duel / เริ่มเล่น"
+
+[node name="EndOverlay" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 404.0
+offset_top = 410.0
+offset_right = 784.0
+offset_bottom = 580.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_overlay")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/EndOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="ResultLabel" type="Label" parent="HUD/EndOverlay/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "VICTORY!"
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="HUD/EndOverlay/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+text = "Play Again"

@@ -1,0 +1,9 @@
+services:
+  spell-arena-cloud:
+    build: ./cloud_arena
+    container_name: spell-arena-cloud
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+    restart: unless-stopped
